@@ -71,30 +71,32 @@ SELECT id, email, full_name, nickname, position_id, committee_id, college, progr
 FROM members WHERE email = ?;
 
 -- name: UpdateMemberSelf :exec
+-- NULL params mean "not provided" and keep the stored value
 UPDATE members SET
-    nickname = ?,
-    telegram = ?,
-    discord = ?,
-    interests = ?,
-    contact_number = ?,
-    fb_link = ?,
-    image_url = ?
-WHERE id = ?;
+    nickname = COALESCE(sqlc.narg(nickname), nickname),
+    telegram = COALESCE(sqlc.narg(telegram), telegram),
+    discord = COALESCE(sqlc.narg(discord), discord),
+    interests = COALESCE(sqlc.narg(interests), interests),
+    contact_number = COALESCE(sqlc.narg(contact_number), contact_number),
+    fb_link = COALESCE(sqlc.narg(fb_link), fb_link),
+    image_url = COALESCE(sqlc.narg(image_url), image_url)
+WHERE id = sqlc.arg(id);
 
 -- name: UpdateMemberById :exec
+-- NULL params mean "not provided" and keep the stored value
 UPDATE members SET
-    full_name = ?,
-    nickname = ?,
-    email = ?,
-    position_id = ?,
-    committee_id = ?,
-    college = ?,
-    program = ?,
-    house_id = ?,
-    telegram = ?,
-    discord = ?,
-    interests = ?,
-    contact_number = ?,
-    fb_link = ?,
-    image_url = ?
-WHERE id = ?;
+    full_name = COALESCE(sqlc.narg(full_name), full_name),
+    nickname = COALESCE(sqlc.narg(nickname), nickname),
+    email = COALESCE(sqlc.narg(email), email),
+    position_id = COALESCE(sqlc.narg(position_id), position_id),
+    committee_id = COALESCE(sqlc.narg(committee_id), committee_id),
+    college = COALESCE(sqlc.narg(college), college),
+    program = COALESCE(sqlc.narg(program), program),
+    house_id = COALESCE(sqlc.narg(house_id), house_id),
+    telegram = COALESCE(sqlc.narg(telegram), telegram),
+    discord = COALESCE(sqlc.narg(discord), discord),
+    interests = COALESCE(sqlc.narg(interests), interests),
+    contact_number = COALESCE(sqlc.narg(contact_number), contact_number),
+    fb_link = COALESCE(sqlc.narg(fb_link), fb_link),
+    image_url = COALESCE(sqlc.narg(image_url), image_url)
+WHERE id = sqlc.arg(id);

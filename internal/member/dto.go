@@ -1,6 +1,9 @@
 package member
 
 import (
+	"database/sql"
+
+	"github.com/dlsu-lscs/lscs-core-api/internal/auth"
 	"github.com/dlsu-lscs/lscs-core-api/internal/helpers"
 	"github.com/dlsu-lscs/lscs-core-api/internal/repository"
 )
@@ -114,7 +117,8 @@ type UpdateSelfRequest struct {
 }
 
 // UpdateMemberRequest represents a request to update another member's profile
-// All fields are editable by authorized users
+// Which fields are accepted depends on the actor (see RBACService.GetEditableFields).
+// Omitted fields are left unchanged.
 type UpdateMemberRequest struct {
 	FullName      *string `json:"full_name" validate:"omitempty,max=255"`
 	Nickname      *string `json:"nickname" validate:"omitempty,max=100"`
@@ -130,4 +134,47 @@ type UpdateMemberRequest struct {
 	ContactNumber *string `json:"contact_number" validate:"omitempty,max=32"`
 	FbLink        *string `json:"fb_link" validate:"omitempty,max=255"`
 	ImageURL      *string `json:"image_url" validate:"omitempty,max=512"`
+}
+
+// providedFields returns the fields present in the request
+func (r *UpdateMemberRequest) providedFields() []auth.EditableField {
+	var fields []auth.EditableField
+	add := func(provided bool, field auth.EditableField) {
+		if provided {
+			fields = append(fields, field)
+		}
+	}
+
+	add(r.FullName != nil, auth.FieldFullName)
+	add(r.Nickname != nil, auth.FieldNickname)
+	add(r.Email != nil, auth.FieldEmail)
+	add(r.PositionID != nil, auth.FieldPositionID)
+	add(r.CommitteeID != nil, auth.FieldCommitteeID)
+	add(r.College != nil, auth.FieldCollege)
+	add(r.Program != nil, auth.FieldProgram)
+	add(r.HouseID != nil, auth.FieldHouseID)
+	add(r.Telegram != nil, auth.FieldTelegram)
+	add(r.Discord != nil, auth.FieldDiscord)
+	add(r.Interests != nil, auth.FieldInterests)
+	add(r.ContactNumber != nil, auth.FieldContactNumber)
+	add(r.FbLink != nil, auth.FieldFbLink)
+	add(r.ImageURL != nil, auth.FieldImageURL)
+
+	return fields
+}
+
+// toNullString maps an omitted (nil) field to NULL, which the update queries treat as "keep"
+func toNullString(s *string) sql.NullString {
+	if s == nil {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: *s, Valid: true}
+}
+
+// toNullInt32 maps an omitted (nil) field to NULL, which the update queries treat as "keep"
+func toNullInt32(i *int) sql.NullInt32 {
+	if i == nil {
+		return sql.NullInt32{}
+	}
+	return sql.NullInt32{Int32: int32(*i), Valid: true}
 }

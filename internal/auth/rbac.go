@@ -154,6 +154,46 @@ func (s *RBACService) CanEditMember(ctx context.Context, actorID, targetID int32
 	return false
 }
 
+// CanAssignPlacement checks if an actor can give another member the given position
+// and/or committee (nil means unchanged). Admins can assign anything. Everyone else
+// can't promote a member to their own level or above, and only EVP/PRES can move
+// members to a different committee.
+func (s *RBACService) CanAssignPlacement(ctx context.Context, actorID int32, positionID, committeeID *string) bool {
+	if positionID == nil && committeeID == nil {
+		return true
+	}
+
+	if s.IsAdmin(ctx, actorID) {
+		return true
+	}
+
+	q := repository.New(s.dbService.GetConnection())
+	actor, err := q.GetMemberInfoById(ctx, actorID)
+	if err != nil {
+		log.Error().Err(err).Int32("actor_id", actorID).Msg("failed to get actor info")
+		return false
+	}
+
+	return canAssignPlacement(actor.PositionID.String, actor.CommitteeID.String, positionID, committeeID)
+}
+
+func canAssignPlacement(actorPosition, actorCommittee string, positionID, committeeID *string) bool {
+	if positionID != nil {
+		// reject unknown positions: MySQL compares IDs case-insensitively, so "pres"
+		// would otherwise look harmless here but still be stored as a valid position
+		level := GetPositionLevel(*positionID)
+		if level == 0 || level >= GetPositionLevel(actorPosition) {
+			return false
+		}
+	}
+
+	if committeeID != nil && actorPosition != "PRES" && actorPosition != "EVP" {
+		return *committeeID == actorCommittee
+	}
+
+	return true
+}
+
 // CanViewMember checks if an actor can view a target member's full info.
 // All authenticated members can view basic info, but some fields may require higher permissions.
 func (s *RBACService) CanViewMember(ctx context.Context, actorID, targetID int32) bool {
@@ -234,6 +274,7 @@ const (
 	FieldInterests     EditableField = "interests"
 	FieldContactNumber EditableField = "contact_number"
 	FieldFbLink        EditableField = "fb_link"
+	FieldImageURL      EditableField = "image_url"
 	FieldFullName      EditableField = "full_name"
 	FieldEmail         EditableField = "email"
 	FieldPositionID    EditableField = "position_id"
@@ -251,6 +292,7 @@ var selfEditableFields = map[EditableField]bool{
 	FieldInterests:     true,
 	FieldContactNumber: true,
 	FieldFbLink:        true,
+	FieldImageURL:      true,
 }
 
 // authorizedEditableFields are fields that authorized users can edit on other profiles

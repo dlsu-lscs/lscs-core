@@ -96,6 +96,7 @@ func TestEditableFields(t *testing.T) {
 			FieldInterests,
 			FieldContactNumber,
 			FieldFbLink,
+			FieldImageURL,
 		}
 
 		for _, field := range expectedFields {
