@@ -24,6 +24,28 @@ on:
   workflow_dispatch:
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.web.outputs.changed }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Web tests are skipped only when we can tell that no web files changed.
+      - name: Check for web changes
+        id: web
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && files=$(git diff --name-only "$BASE...HEAD") && ! grep -q '^web/' <<< "$files"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
   api-test:
     runs-on: ubuntu-latest
 
@@ -40,11 +62,12 @@ jobs:
       - name: Build API
         run: make build
 
-    # - name: Test with the Go CLI
-    #   run: make test
-    #   run: go test ./...
+      - name: Test API
+        run: go test ./...
 
   web-test:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
 
     steps:
