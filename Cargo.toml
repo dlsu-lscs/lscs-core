@@ -3,6 +3,7 @@ name = "lscs-core"
 version = "3.0.0-alpha.1"
 edition = "2024"
 rust-version = "1.89"
+license = "Apache-2.0"
 publish = false
 
 [lints.rust]
@@ -31,6 +32,8 @@ tower-http = { version = "0.6", features = ["cors", "timeout"] }
 tracing = "0.1.45"
 tracing-subscriber = "0.3.24"
 url = "2.5.9"
+utoipa = { version = "6", features = ["uuid", "chrono"] }
+utoipa-axum = "0.3"
 uuid = { version = "1.30.0", features = ["serde", "v4"] }
 
 [dev-dependencies]

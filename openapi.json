@@ -1,0 +1,422 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "LSCS Core",
+    "description": "Members, officers and Deputy VPs.",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    },
+    "version": "3.0.0-alpha.1"
+  },
+  "paths": {
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Sign out",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Signed out"
+          },
+          "403": {
+            "description": "Not sent from the web app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "The signed-in person",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/deputies": {
+      "get": {
+        "tags": [
+          "Deputies"
+        ],
+        "summary": "The committees the signed-in person can set deputies for",
+        "description": "Empty if there are none.",
+        "operationId": "list_deputies",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommitteeDeputies"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Deputies"
+        ],
+        "summary": "Add a deputy, starting today",
+        "operationId": "add_deputy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDeputy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Added"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not their committee, or themselves",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already a deputy, or there are already two",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not an AVP or trainee of the committee",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/deputies/{committee}/{person_id}": {
+      "delete": {
+        "tags": [
+          "Deputies"
+        ],
+        "summary": "Remove a deputy",
+        "operationId": "remove_deputy",
+        "parameters": [
+          {
+            "name": "committee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "person_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not their committee, or themselves",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a deputy of the committee",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CommitteeDeputies": {
+        "type": "object",
+        "required": [
+          "committee",
+          "committee_name",
+          "deputies",
+          "candidates"
+        ],
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Officer"
+            },
+            "description": "The AVPs and trainees who could be chosen."
+          },
+          "committee": {
+            "type": "string"
+          },
+          "committee_name": {
+            "type": "string"
+          },
+          "deputies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Officer"
+            }
+          }
+        }
+      },
+      "ErrorAnswer": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "What went wrong, in words that can be shown to people."
+          }
+        }
+      },
+      "Held": {
+        "type": "object",
+        "required": [
+          "position",
+          "position_name",
+          "starts_on"
+        ],
+        "properties": {
+          "area_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "committee": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "committee_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "division": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "division_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": "string"
+          },
+          "position_name": {
+            "type": "string"
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "Me": {
+        "type": "object",
+        "description": "The signed-in person and the positions they hold today. Loaded again on every request, so\nlosing a position takes effect right away.",
+        "required": [
+          "id",
+          "email",
+          "full_name",
+          "positions"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Held"
+            },
+            "description": "Highest first. Empty for regular members."
+          }
+        }
+      },
+      "NewDeputy": {
+        "type": "object",
+        "required": [
+          "committee",
+          "person_id"
+        ],
+        "properties": {
+          "committee": {
+            "type": "string"
+          },
+          "person_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Officer": {
+        "type": "object",
+        "required": [
+          "person_id",
+          "full_name",
+          "position_name",
+          "starts_on"
+        ],
+        "properties": {
+          "full_name": {
+            "type": "string"
+          },
+          "person_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position_name": {
+            "type": "string"
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "lscs_core_session",
+        "description": "Set by signing in with Google"
+      }
+    }
+  }
+}

@@ -6,13 +6,17 @@ use std::time::Duration;
 use axum::extract::{DefaultBodyLimit, State};
 use axum::http::{Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::routing::get;
 use axum::{Json, Router};
-use serde_json::json;
+use serde::Serialize;
 use sqlx::PgPool;
 use tower_http::cors::CorsLayer;
 use tower_http::timeout::TimeoutLayer;
 use url::Url;
+use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityScheme};
+use utoipa::{Modify, OpenApi, ToSchema};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
 use crate::{auth, deputies};
 
@@ -35,6 +39,38 @@ pub struct App {
     pub config: Arc<Config>,
 }
 
+#[derive(OpenApi)]
+#[openapi(
+    info(title = "LSCS Core", description = "Members, officers and Deputy VPs."),
+    modifiers(&SignIn),
+)]
+struct Description;
+
+struct SignIn;
+impl Modify for SignIn {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        let cookie = ApiKeyValue::with_description(auth::SESSION, "Set by signing in with Google");
+        openapi
+            .components
+            .get_or_insert_default()
+            .add_security_scheme("session", SecurityScheme::ApiKey(ApiKey::Cookie(cookie)));
+    }
+}
+
+/// Everything another program can call. Adding a route here also adds it to openapi.json.
+fn routes() -> OpenApiRouter<App> {
+    OpenApiRouter::with_openapi(Description::openapi())
+        .routes(routes!(auth::me))
+        .routes(routes!(auth::logout))
+        .routes(routes!(deputies::list, deputies::add))
+        .routes(routes!(deputies::remove))
+}
+
+/// The contents of openapi.json.
+pub fn openapi() -> Result<String, serde_json::Error> {
+    Ok(routes().into_openapi().to_pretty_json()? + "\n")
+}
+
 pub fn router(app: App) -> Router {
     let web = app.config.web_url.origin().ascii_serialization();
     let cors = CorsLayer::new()
@@ -45,17 +81,10 @@ pub fn router(app: App) -> Router {
         .allow_credentials(true)
         .allow_methods([Method::GET, Method::POST, Method::DELETE])
         .allow_headers([header::CONTENT_TYPE]);
-    Router::new()
+    Router::from(routes())
         .route("/health", get(health))
         .route("/auth/google/login", get(auth::login))
         .route("/auth/google/callback", get(auth::callback))
-        .route("/auth/me", get(auth::me))
-        .route("/auth/logout", post(auth::logout))
-        .route("/deputies", get(deputies::list).post(deputies::add))
-        .route(
-            "/deputies/{committee}/{person_id}",
-            delete(deputies::remove),
-        )
         .fallback(async || Problem::new(StatusCode::NOT_FOUND, "There's nothing here."))
         .layer(cors)
         .layer(DefaultBodyLimit::max(64 * 1024))
@@ -78,6 +107,12 @@ pub struct Problem {
     pub message: String,
 }
 
+#[derive(Serialize, ToSchema)]
+pub struct ErrorAnswer {
+    /// What went wrong, in words that can be shown to people.
+    error: String,
+}
+
 impl Problem {
     pub fn new(status: StatusCode, message: impl Into<String>) -> Self {
         Self {
@@ -89,7 +124,10 @@ impl Problem {
 
 impl IntoResponse for Problem {
     fn into_response(self) -> Response {
-        (self.status, Json(json!({ "error": self.message }))).into_response()
+        let answer = ErrorAnswer {
+            error: self.message,
+        };
+        (self.status, Json(answer)).into_response()
     }
 }
 

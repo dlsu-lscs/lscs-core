@@ -36,6 +36,8 @@ enum Command {
     ImportOfficers(ImportArgs),
     /// Show how many members a list would add. It never removes anyone
     ImportMembers(ImportArgs),
+    /// Print the description of the API that's saved in openapi.json
+    Openapi,
     /// Run the web server
     Serve(ServeArgs),
 }
@@ -77,6 +79,10 @@ impl ImportArgs {
 async fn main() -> Result<ExitCode> {
     dotenvy::dotenv().ok();
     let cli = Cli::parse();
+    if let Command::Openapi = cli.command {
+        print!("{}", app::openapi()?);
+        return Ok(ExitCode::SUCCESS);
+    }
     let pool = PgPool::connect(&cli.database_url)
         .await
         .context("Couldn't connect to the database")?;
@@ -106,6 +112,7 @@ async fn main() -> Result<ExitCode> {
                 members::import(&pool, args.open()?, year, years::today(), args.confirm).await?;
             return Ok(report_members(outcome));
         }
+        Command::Openapi => unreachable!("handled above, without a database"),
         Command::Serve(args) => serve(pool, args).await?,
     }
     Ok(ExitCode::SUCCESS)

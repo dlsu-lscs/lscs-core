@@ -24,18 +24,20 @@ use openidconnect::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::app::{App, Config, Problem};
+use crate::app::{App, Config, ErrorAnswer, Problem};
 use crate::years::today;
 
-const SESSION: &str = "lscs_core_session";
+pub const SESSION: &str = "lscs_core_session";
 const SIGNING_IN: &str = "lscs_core_signing_in";
 const SESSION_DAYS: u64 = 7;
 
 /// The signed-in person and the positions they hold today. Loaded again on every request, so
 /// losing a position takes effect right away.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(as = Me)]
 pub struct Actor {
     pub id: Uuid,
     pub email: String,
@@ -44,7 +46,7 @@ pub struct Actor {
     pub positions: Vec<Held>,
 }
 
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
 pub struct Held {
     pub position: String,
     pub position_name: String,
@@ -135,10 +137,20 @@ fn require_web_app(headers: &HeaderMap, config: &Config) -> Result<(), Problem> 
     ))
 }
 
+/// The signed-in person
+#[utoipa::path(get, path = "/auth/me", tag = "Sign-in", security(("session" = [])), responses(
+    (status = 200, body = Actor),
+    (status = 401, body = ErrorAnswer),
+))]
 pub async fn me(actor: Actor) -> Json<Actor> {
     Json(actor)
 }
 
+/// Sign out
+#[utoipa::path(post, path = "/auth/logout", tag = "Sign-in", security(("session" = [])), responses(
+    (status = 204, description = "Signed out"),
+    (status = 403, description = "Not sent from the web app", body = ErrorAnswer),
+))]
 pub async fn logout(
     State(app): State<App>,
     headers: HeaderMap,

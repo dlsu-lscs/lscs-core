@@ -7,9 +7,10 @@ use axum::http::StatusCode;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
+use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::app::{App, Problem};
+use crate::app::{App, ErrorAnswer, Problem};
 use crate::auth::Actor;
 use crate::officers::end_appointment;
 use crate::years::today;
@@ -30,7 +31,7 @@ fn can_set(actor: &Actor, committee: &str, division: &str) -> bool {
         })
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct CommitteeDeputies {
     pub committee: String,
     pub committee_name: String,
@@ -39,7 +40,7 @@ pub struct CommitteeDeputies {
     pub candidates: Vec<Officer>,
 }
 
-#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[derive(Debug, Clone, Serialize, ToSchema, sqlx::FromRow)]
 pub struct Officer {
     pub person_id: Uuid,
     pub full_name: String,
@@ -51,7 +52,20 @@ pub struct Officer {
     position_code: String,
 }
 
-/// The committees this person can set deputies for. Empty if there are none.
+/// The committees the signed-in person can set deputies for
+///
+/// Empty if there are none.
+#[utoipa::path(
+    get,
+    path = "/deputies",
+    operation_id = "list_deputies",
+    tag = "Deputies",
+    security(("session" = [])),
+    responses(
+        (status = 200, body = Vec<CommitteeDeputies>),
+        (status = 401, body = ErrorAnswer),
+    ),
+)]
 pub async fn list(
     State(app): State<App>,
     actor: Actor,
@@ -101,12 +115,28 @@ pub async fn list(
     Ok(Json(answer.collect()))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub struct NewDeputy {
     committee: String,
     person_id: Uuid,
 }
 
+/// Add a deputy, starting today
+#[utoipa::path(
+    post,
+    path = "/deputies",
+    operation_id = "add_deputy",
+    tag = "Deputies",
+    security(("session" = [])),
+    request_body = NewDeputy,
+    responses(
+        (status = 201, description = "Added"),
+        (status = 401, body = ErrorAnswer),
+        (status = 403, description = "Not their committee, or themselves", body = ErrorAnswer),
+        (status = 409, description = "Already a deputy, or there are already two", body = ErrorAnswer),
+        (status = 422, description = "Not an AVP or trainee of the committee", body = ErrorAnswer),
+    ),
+)]
 pub async fn add(
     State(app): State<App>,
     actor: Actor,
@@ -116,6 +146,21 @@ pub async fn add(
     Ok(StatusCode::CREATED)
 }
 
+/// Remove a deputy
+#[utoipa::path(
+    delete,
+    path = "/deputies/{committee}/{person_id}",
+    operation_id = "remove_deputy",
+    tag = "Deputies",
+    security(("session" = [])),
+    params(("committee" = String, Path), ("person_id" = Uuid, Path)),
+    responses(
+        (status = 204, description = "Removed"),
+        (status = 401, body = ErrorAnswer),
+        (status = 403, description = "Not their committee, or themselves", body = ErrorAnswer),
+        (status = 404, description = "Not a deputy of the committee", body = ErrorAnswer),
+    ),
+)]
 pub async fn remove(
     State(app): State<App>,
     actor: Actor,

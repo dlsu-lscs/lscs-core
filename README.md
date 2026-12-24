@@ -8,10 +8,11 @@ LSCS Core knows who the members and officers of La Salle Computer Society are, w
 
 ## Set up
 
-You need [Rust](https://rustup.rs) 1.89 or newer and Docker.
+You need [Rust](https://rustup.rs) and Docker. The right Rust version installs itself.
 
 ```bash
 cp .env.example .env
+git config core.hooksPath .githooks   # quick checks before each commit
 docker compose up -d --wait db
 cargo run -- migrate
 ```
@@ -81,3 +82,16 @@ cargo test
 ```
 
 The tests need the local database. Each one creates its own and leaves your data alone.
+
+For the web app, run `pnpm format:check`, `pnpm lint`, `pnpm type-check` and `pnpm build` in `web/`.
+
+| When | What's checked |
+|---|---|
+| Each commit | Formatting, and that no member list, PDF or `.env` file is included |
+| Each pull request | All of the commands above, on GitHub. The web app's are skipped if it didn't change |
+
+[openapi.json](openapi.json) describes the API for the tools that use it. If you change a route, update it, or the tests fail:
+
+```bash
+cargo run -- openapi > openapi.json
+```

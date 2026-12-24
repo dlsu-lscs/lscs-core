@@ -1,0 +1,34 @@
+#!/bin/sh
+# Quick checks before each commit. Lint and tests run on the pull request.
+# Turn it on once per clone: git config core.hooksPath .githooks
+
+private=$(git diff --cached --name-only --diff-filter=ACMR |
+  grep -iE '\.(csv|tsv|xlsx?|ods|pdf)$|(^|/)\.env(\.[^/]*)?$' | grep -vE '(^|/)\.env\.example$')
+if [ -n "$private" ]; then
+  echo "This repo is public, so member lists, PDFs and .env files can't be committed:"
+  echo "$private"
+  echo "Take them out with: git restore --staged <file>"
+  exit 1
+fi
+
+changed() {
+  ! git diff --cached --quiet --diff-filter=ACMR -- "$@"
+}
+
+if changed '*.rs' && ! cargo fmt --check >/dev/null; then
+  echo "The Rust code isn't formatted. Run: cargo fmt"
+  exit 1
+fi
+
+if changed web; then
+  cd web || exit 1
+  if [ ! -x node_modules/.bin/prettier ]; then
+    echo "Prettier isn't installed. Run: cd web && pnpm install"
+    exit 1
+  fi
+  if ! git diff --cached --name-only --diff-filter=ACMR --relative -z |
+    xargs -0 node_modules/.bin/prettier --check --ignore-unknown; then
+    echo "The web code isn't formatted. Run: cd web && pnpm format"
+    exit 1
+  fi
+fi

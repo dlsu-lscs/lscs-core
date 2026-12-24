@@ -1,0 +1,4 @@
+# The same Rust version for everyone, so lint results match on every computer and on GitHub.
+[toolchain]
+channel = "1.89.0"
+components = ["clippy", "rustfmt"]

@@ -10,6 +10,7 @@ The old Go version is live on `main` and saved under the tag `go-final`, with it
 - **This repo is public.** Never commit officer or member lists, names, emails or credentials. Use made-up people in tests.
 - **Leave out the Laguna campus.**
 - Branch from `dev` and open pull requests to `dev`.
+- Turn on the commit hook with `git config core.hooksPath .githooks`, and don't skip it.
 - Log major changes in `logs/<date>-<time>-<title>.md`.
 
 ## API
@@ -26,6 +27,8 @@ src/sheet.rs     Reads CSV files for both imports
 src/years.rs     Officer years
 src/catalog.rs   Looks up divisions, committees, areas and positions
 tests/           Tests against a real database
+openapi.json     Describes the API, made from the code
+.githooks/       Quick checks before each commit
 ```
 
 ```bash
@@ -38,6 +41,7 @@ cargo test
 - Change the database only through a new file in `migrations/`. Never edit one that has been merged.
 - Put rules in the database where possible, such as unique, foreign key and exclusion constraints.
 - Always pass values to SQL with `bind`.
+- Describe each route with `#[utoipa::path]`, add it to `routes()` in `src/app.rs`, then run `cargo run -- openapi > openapi.json`.
 - Every route that needs a sign-in takes an `Actor`, then checks what that person may do.
 - Work out "today" with `years::today()`, which uses Manila time.
 - Don't use `unwrap()`. Return the error, or use `expect` where failing is impossible.
@@ -46,7 +50,7 @@ cargo test
 
 ## Web app
 
-Uses pnpm. Run `pnpm install`, `pnpm dev`, `pnpm lint` and `pnpm type-check` in `web/`.
+Uses pnpm. Run `pnpm install`, `pnpm dev`, `pnpm format`, `pnpm lint` and `pnpm type-check` in `web/`.
 
 - **Package manager**: pnpm (required)
 - **Look**: matches lscs-tech-dashboard and lscs-docs. `src/app/globals.css` and most of `src/components/ui/` are copied from the dashboard, so make shared changes there too. Dark by default. Blue is for actions, gold for what's selected or needs attention, red for errors.
