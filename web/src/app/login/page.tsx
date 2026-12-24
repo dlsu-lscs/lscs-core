@@ -1,50 +1,52 @@
-"use client"
+import type { Metadata } from 'next';
+import Image from 'next/image';
+import { SignIn } from './SignIn';
 
-import { useEffect } from "react"
-import { useAuth } from "@/hooks/use-auth"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Loader2 } from "lucide-react"
+/** A transparent pixel. */
+const NOTHING = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
-export default function LoginPage() {
-  const { isAuthenticated, isLoading, login } = useAuth()
+export const metadata: Metadata = { title: 'Sign in' };
 
-  useEffect(() => {
-    if (isAuthenticated && !isLoading) {
-      window.location.href = "/dashboard"
-    }
-  }, [isAuthenticated, isLoading])
+/** The API adds these codes to the address when sign-in fails. */
+const ERRORS: Record<string, string> = {
+  not_member:
+    'This account isn’t on the LSCS member list. Use your DLSU account, or ask your head to check it.',
+  oauth_denied: 'Google sign-in was cancelled.',
+};
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    )
-  }
-
+/** The same sign-in page as the LSCS Tech Dashboard. */
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/10 to-secondary/10 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Welcome to LSCS Core</CardTitle>
-          <CardDescription>
-            Sign in with your DLSU email to continue
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Button
-            onClick={() => login()}
-            className="w-full"
-            size="lg"
-          >
-            Sign in with Google
-          </Button>
-          <p className="text-center text-sm text-muted-foreground">
-            Only DLSU email addresses are allowed
-          </p>
-        </CardContent>
-      </Card>
+    <div className="flex min-h-dvh">
+      {/*
+        Phones don't show the picture, so they get an empty one instead of downloading it.
+        People who have asked their device for less motion get a still picture.
+      */}
+      <picture className="relative hidden w-1/2 lg:block">
+        <source srcSet={NOTHING} media="(max-width: 1023.98px)" />
+        <source srcSet="/sign-in-still.jpg" media="(prefers-reduced-motion: reduce)" />
+        <Image src="/sign-in.gif" alt="" fill unoptimized className="object-cover" />
+      </picture>
+      <main className="flex w-full items-center justify-center p-8 lg:w-1/2">
+        <div className="grid w-full max-w-sm gap-6">
+          <div className="grid justify-items-center gap-2 text-center">
+            <Image src="/lscs-logo.png" unoptimized alt="" width={56} height={56} priority />
+            <h1 className="text-2xl font-bold">Welcome back</h1>
+            <p className="text-muted-foreground">Sign in to LSCS Core with your DLSU account.</p>
+          </div>
+          {error && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {ERRORS[error] ?? 'We couldn’t sign you in. Please try again.'}
+            </p>
+          )}
+          <SignIn />
+        </div>
+      </main>
     </div>
-  )
+  );
 }
