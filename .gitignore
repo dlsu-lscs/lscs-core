@@ -53,3 +53,6 @@ build/
 
 var
 **/*dblscs*
+
+# LSCS internal documents (this repo is public)
+/*.pdf

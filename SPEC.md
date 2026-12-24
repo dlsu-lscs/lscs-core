@@ -1,12 +1,37 @@
 # LSCS Core v3
 
-Core is the one place that knows who is in LSCS, what position they hold this year, and what role that gives them in each LSCS tool.
+LSCS Core is the one place that knows who is in LSCS, what position they hold this year, and what role that gives them in each LSCS tool.
 
 **Status:** draft, not approved. The Go version is saved under the tag `go-final`.
 
 ## Why
 
 lscs-tech-dashboard and lscs-docs both copy members from Core, then each decides who is a head or an admin in its own way. Every new tool would repeat that, and every yearly turnover would have to be done once per tool.
+
+## How LSCS is organized
+
+From the 41st constitution (AY 2026-2027), Manila only. The Go version follows the previous constitution, so its committees and positions don't carry over. In LSCS, "Core" also means the President and EVPs, so this spec calls that group the **Core group**, and the people who manage this app **directory admins**.
+
+| Division | Led by | Committees |
+|---|---|---|
+| Internals | EVP | Academics, Human Resource Development, Training and Development |
+| Externals | EVP | Corporate Relations, Productions, Publicity and Creatives, Socio-Civic, University Relations |
+| Operations | EVP | Documentations and Logistics, Finance |
+| Technology | EVP | Design and Interface, Systems and Infrastructure |
+
+**Positions:** President, EVP, VP, Deputy VP (DVP), Associate VP (AVP), Committee Trainee (CT), Junior Officer (JO), member and honorary member.
+
+**What this means for the design**
+
+- **The President and EVPs have no committee.** The President leads everyone, and an EVP leads a division. Junior Officers may have no committee either.
+- **Positions can change during the year.** A VP can pick a different DVP each term, and officers resign or are covered by an officer-in-charge. So each appointment has its own start and end dates.
+- **A DVP usually holds two positions,** because they're chosen from the committee's AVPs or trainees.
+- **A DVP isn't a head by default.** The constitution gives them no authority over members unless the VP allows it for a specific task.
+- **Committees are data, not code,** because the Executive Board can create more.
+- **Technology AVPs have an area.** Design and Interface has UI/UX and Product Design, and Frontend Engineering. Systems and Infrastructure has Backend Engineering, and QA/DevSecOps. Other committees leave the area empty.
+- **Project roles stay in the tech dashboard.** Product Manager, Tech Lead, and the engineers and designers on a project are chosen per project, and one person can have different roles on different projects.
+- **Senior DevSecOps works across projects,** so it's a role given to a person.
+- **Officer grades never go in LSCS Core.** They're private to each officer.
 
 ## How roles work
 
@@ -22,16 +47,27 @@ Core never answers questions like "can Ana edit deliverable 12?". It would need 
 
 **A role comes from one of two places:**
 
-1. **A position.** For example, "VP of a tech committee is `head` in the tech dashboard". This covers most people and updates itself at turnover.
+1. **A position.** For example, "VP of any Technology committee is `head` in the tech dashboard", or "EVP of Technology is `division_head`". A rule names a position and can be limited to a division or committee. This covers most people and updates itself at turnover.
 2. **A person.** For exceptions, such as an extra admin.
 
 **Rules**
 
-- Every position and role belongs to one officer year and ends with it.
+- Every position and role belongs to one officer year and ends with it, or earlier if the person leaves the position.
 - Someone can hold more than one position in a year.
-- Only Core admins can change positions and roles, and nobody can change their own. There should always be at least two admins.
+- Only directory admins can change positions and roles, and nobody can change their own.
 - Every change records who made it and when.
 - An app only sees its own roles.
+
+### Directory admins
+
+Everyone currently in one of these positions is a directory admin:
+
+- President
+- EVPs for Internals, Externals, Operations, and Technology
+- VPs for Design and Interface, and Systems and Infrastructure
+- DVPs for Design and Interface, and Systems and Infrastructure
+
+The access comes with the position, so when a DVP is replaced, the old one loses it and the new one gets it. The first import is run from the server, because nobody is an admin yet.
 
 ## Data
 
@@ -39,8 +75,8 @@ Core never answers questions like "can Ana edit deliverable 12?". It would need 
 |---|---|
 | `people` | Name, DLSU email, active or not |
 | `officer_years` | Name, start and end dates |
-| `committees`, `positions` | Codes and names, such as `RND` and `VP` |
-| `appointments` | Person + position + committee + officer year |
+| `divisions`, `committees`, `areas`, `positions` | Codes and names. Each committee belongs to a division, and each area to a committee |
+| `appointments` | Person + position + officer year, with start and end dates, and a division, committee or area if the position has one |
 | `apps`, `app_keys` | Each connected tool and its keys, stored as hashes |
 | `app_roles` | The roles each tool has |
 | `role_grants` | A role given to a position or a person for one officer year |
@@ -54,11 +90,13 @@ Each tool sends its own key from its backend. Keys are random, checked in the da
 
 | Request | Returns |
 |---|---|
-| `GET /members?committee=RND,...` | Active members, their positions, and their roles in the calling tool |
+| `GET /members`, filtered by `division` or `committee` | Active members, their positions, and their roles in the calling tool |
 | `POST /member` with an email | The same for one person. The email is in the body to keep it out of access logs |
 | `GET /committees` | Committees and their codes |
 
-`GET /members` and `GET /committees` keep the fields both tools already read: `full_name`, `email`, `position_id`, `committee_id`, `committee_name`. `positions` and `roles` are added. `id` becomes a random ID instead of the student ID.
+`GET /members` and `GET /committees` keep the fields both tools already read: `full_name`, `email`, `position_id`, `committee_id`, `committee_name`. `positions` and `roles` are added. `id` becomes a random ID instead of the student ID. For someone with several positions, `position_id` and `committee_id` hold the highest one.
+
+**Both tools need a small change.** Their example settings read only the `RND` committee and count only VPs as heads. The constitution has no `RND` committee, and the EVP for Technology has no committee at all, so they'd be left out. The tools should ask for the Technology division and use the roles Core returns.
 
 **Keeping tools up to date:** each tool keeps its own copy and refreshes it at sign-in and every hour, so removing someone takes effect within an hour. If Core is down, tools keep working from their last copy.
 
@@ -67,9 +105,9 @@ Each tool sends its own key from its backend. Keys are random, checked in the da
 Uses the design already on `dev`.
 
 - **Everyone:** their own record and their roles.
-- **Core admins:** people, yearly import, committees and positions, apps and keys, roles, and the change history.
+- **Directory admins:** people, yearly import, committees and positions, apps and keys, roles, and the change history.
 
-The yearly import takes a CSV, shows what would change, and saves only after an admin confirms it.
+The officer list comes from the EVP for Internals. The yearly import takes it as a CSV with full name, DLSU email, position, division, committee, area and start date, shows what would change, and saves only after an admin confirms it.
 
 ## Stack
 
@@ -77,7 +115,7 @@ The same as lscs-tech-dashboard: TypeScript, Express 5, PostgreSQL, Drizzle, Bet
 
 ## Build order
 
-1. People, officer years, committees, positions, and the yearly import
+1. People, officer years, divisions, committees, positions, and the yearly import
 2. Apps, keys, and the API for tools
 3. Roles and the change history
 4. Google sign-in and the admin pages
@@ -87,14 +125,19 @@ Each step comes with tests against a real database, including tests that the wro
 
 ## Not in this version
 
-Profile photos, events, finance, publicity, and one shared sign-in for every tool.
+Regular and honorary members, the Laguna campus, profile photos, events, finance, publicity, and one shared sign-in for every tool.
+
+## Decided
+
+- LSCS Core holds officers only for now.
+- The officer list comes from the EVP for Internals.
+- Directory admins are the positions listed above.
 
 ## To decide
 
-| Question | Who |
-|---|---|
-| Are roles per tool kept in Core, as described here? | Tech Lead |
-| Which positions and committees exist this year, and which count as "head"? | Division head |
-| Where does the official member list come from, and who keeps it current? | Division head |
-| Who are the first two Core admins? | Division head |
-| Is removing someone within an hour fast enough? | Tech Lead |
+| Question | Who | Suggested answer |
+|---|---|---|
+| Are roles per tool kept in LSCS Core, as described here? | EVP for Technology | Yes |
+| Are Committee Trainees and Junior Officers included as officers? | EVP for Internals | Yes, if they work on projects, because they need to sign in to the tools |
+| Do incoming officers get access before their year starts? | Core group | Not automatically. Give a role to the person if the turnover needs it |
+| Is removing someone within an hour fast enough? | EVP for Technology | Yes |
