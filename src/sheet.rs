@@ -7,21 +7,29 @@ use anyhow::{Result, anyhow, bail};
 use crate::catalog::simplify;
 
 pub struct Line<'a> {
+    /// The row number in the spreadsheet.
     pub number: u64,
-    headers: &'a [String],
+    headings: &'a [String],
     record: &'a csv::StringRecord,
 }
 
 impl Line<'_> {
-    /// The text under a heading, or nothing if the file doesn't have that column.
+    /// The text under a heading, or nothing if it's empty, "N/A", or the file doesn't have that column.
     pub fn cell(&self, heading: &str) -> &str {
-        let column = self.headers.iter().position(|h| *h == simplify(heading));
-        column.and_then(|i| self.record.get(i)).unwrap_or("")
+        let column = self.headings.iter().position(|h| *h == simplify(heading));
+        match column.and_then(|i| self.record.get(i)) {
+            Some(text) if !text.eq_ignore_ascii_case("n/a") => text,
+            _ => "",
+        }
     }
 
     /// The full name and email.
     pub fn person(&self, problems: &mut Vec<String>) -> (String, String) {
-        let words: Vec<_> = self.cell("Full name").split_whitespace().collect();
+        let name = match self.cell("Full name") {
+            "" => format!("{} {}", self.cell("First name"), self.cell("Surname")),
+            name => name.to_owned(),
+        };
+        let words: Vec<_> = name.split_whitespace().collect();
         if words.is_empty() {
             problems.push("the name is missing.".to_owned());
         }
@@ -37,56 +45,75 @@ impl Line<'_> {
 }
 
 /// Reads every row and collects every mistake, so the file can be fixed in one go.
+/// Rows above the headings are skipped, because the CSO database puts totals there.
 pub fn read<T>(
     file: impl Read,
     required: &[&str],
     mut parse: impl FnMut(&Line) -> std::result::Result<T, Vec<String>>,
 ) -> Result<(Vec<T>, Vec<String>)> {
     let mut reader = csv::ReaderBuilder::new()
+        .has_headers(false)
         .flexible(true)
         .trim(csv::Trim::All)
         .from_reader(file);
-    // Excel marks the start of the file with an invisible character, which `simplify` drops.
-    let headers: Vec<String> = reader
-        .headers()
-        .map_err(unreadable)?
-        .iter()
-        .map(|h| match simplify(h).as_str() {
-            "dlsuemail" | "emailaddress" | "dlsuemailaddress" => "email".to_owned(),
-            "name" => "fullname".to_owned(),
-            other => other.to_owned(),
-        })
-        .collect();
+    let mut records = reader.records();
+    let headings = loop {
+        let Some(record) = records.next() else {
+            bail!("Couldn't find the headings. The file needs a column called Email.");
+        };
+        let headings: Vec<String> = record.map_err(unreadable)?.iter().map(heading).collect();
+        if headings.iter().any(|h| h == "email") {
+            break headings;
+        }
+    };
     let missing: Vec<&str> = required
         .iter()
         .copied()
-        .filter(|name| !headers.contains(&simplify(name)))
+        .filter(|name| !headings.contains(&simplify(name)))
+        .filter(|name| {
+            // The CSO database splits the name in two.
+            *name != "Full name"
+                || !["firstname", "surname"]
+                    .iter()
+                    .all(|h| headings.iter().any(|x| x == h))
+        })
         .collect();
     if !missing.is_empty() {
         bail!("The file is missing these columns: {}.", missing.join(", "));
     }
 
     let (mut rows, mut problems) = (Vec::new(), Vec::new());
-    for record in reader.records() {
+    for record in records {
         let record = record.map_err(unreadable)?;
         if record.iter().all(str::is_empty) {
             continue;
         }
-        let number = record.position().map_or(0, |p| p.line());
+        let number = record.position().map_or(0, |p| p.record() + 1);
         let line = Line {
             number,
-            headers: &headers,
+            headings: &headings,
             record: &record,
         };
         match parse(&line) {
             Ok(row) => rows.push(row),
-            Err(found) => problems.extend(found.iter().map(|p| format!("Line {number}: {p}"))),
+            Err(found) => problems.extend(found.iter().map(|p| format!("Row {number}: {p}"))),
         }
     }
     if rows.is_empty() && problems.is_empty() {
         bail!("The file has no one in it.");
     }
     Ok((rows, problems))
+}
+
+/// Drops notes in brackets, such as "POSITION (AVP, VP, EVP, PRESIDENT)", and Excel's invisible
+/// character at the start of the file.
+fn heading(text: &str) -> String {
+    match simplify(text.split('(').next().unwrap_or(text)).as_str() {
+        "dlsuemail" | "emailaddress" | "dlsuemailaddress" => "email".to_owned(),
+        "name" => "fullname".to_owned(),
+        "lastname" => "surname".to_owned(),
+        other => other.to_owned(),
+    }
 }
 
 fn unreadable(error: csv::Error) -> anyhow::Error {

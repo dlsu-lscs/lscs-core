@@ -129,7 +129,7 @@ async fn someone_can_return_to_a_position_only_after_they_left_it(pool: PgPool) 
     let found = problems(&pool, &[PRESIDENT, VP], "2026-11-01").await;
     assert_eq!(
         found,
-        ["Line 3: they already held this position until 2026-09-30. Use a later start date."]
+        ["Row 3: they already held this position until 2026-09-30. Use a later start date."]
     );
     let back = VP.replace("2026-08-24", "2026-11-01");
     save(&pool, &[PRESIDENT, &back], "2026-11-01").await;
@@ -187,20 +187,20 @@ async fn reports_every_mistake_and_saves_nothing(pool: PgPool) {
     assert_eq!(
         found,
         [
-            "Line 3: the name is missing.",
-            "Line 3: the email has to end in @dlsu.edu.ph.",
-            "Line 3: Finance isn't part of that division.",
-            "Line 3: write the start date like 2026-08-24, or leave it blank.",
-            "Line 4: there's no committee called \"RND\".",
-            "Line 4: there's no position called \"Boss\".",
-            "Line 4: the start date has to be within AY 2026-2027, from 2026-08-01 to 2027-07-31.",
-            "Line 5: an Executive Vice President needs a division.",
-            "Line 6: an Executive Vice President leads a division, not a committee.",
-            "Line 7: Backend Engineering isn't part of that committee.",
-            "Line 8: the position Vice President needs a committee.",
-            "Line 9: the President has no division or committee.",
-            "Line 10: this is listed twice.",
-            "Line 11: this email is also listed as \"Paolo Reyes\".",
+            "Row 3: the name is missing.",
+            "Row 3: the email has to end in @dlsu.edu.ph.",
+            "Row 3: Finance isn't part of that division.",
+            "Row 3: write the start date like 2026-08-24, or leave it blank.",
+            "Row 4: there's no committee called \"RND\".",
+            "Row 4: there's no position called \"Boss\".",
+            "Row 4: the start date has to be within AY 2026-2027, from 2026-08-01 to 2027-07-31.",
+            "Row 5: an Executive Vice President needs a division.",
+            "Row 6: an Executive Vice President leads a division, not a committee.",
+            "Row 7: Backend Engineering isn't part of that committee.",
+            "Row 8: the position Vice President needs a committee.",
+            "Row 9: the President has no division or committee.",
+            "Row 10: this is listed twice.",
+            "Row 11: this email is also listed as \"Paolo Reyes\".",
         ]
     );
     assert!(saved(&pool).await.is_empty());
@@ -220,7 +220,7 @@ async fn warns_about_unusual_lists_but_allows_them(pool: PgPool) {
         warnings,
         [
             "2 people are PRES of LSCS. The usual is 1.",
-            "Line 4: this Technology AVP has no area.",
+            "1 Technology AVPs have no area.",
         ]
     );
 }
@@ -235,7 +235,7 @@ async fn handles_files_from_excel(pool: PgPool) {
 
     assert_eq!(
         error(b"Full name,Email\n".to_vec()).await,
-        "The file is missing these columns: Position, Committee."
+        "The file is missing these columns: Position."
     );
     assert_eq!(error(HEADER.into()).await, "The file has no one in it.");
     let old_encoding = [
@@ -321,9 +321,62 @@ async fn start_dates_are_optional(pool: PgPool) {
     assert_eq!(
         saved(&pool).await,
         [
-            "vic@dlsu.edu.ph VP OPS FIN 2026-09-01 2027-07-31",
+            "vic@dlsu.edu.ph VP OPS FIN 2026-08-01 2027-07-31",
             "nico@dlsu.edu.ph DVP OPS FIN 2026-10-01 2027-07-31",
         ],
-        "a new officer starts that day, and a current one keeps their date"
+        "the first list starts with the year, and later officers start that day"
     );
+}
+
+#[sqlx::test(migrator = "MIGRATIONS")]
+async fn reads_the_cso_database_as_it_is(pool: PgPool) {
+    add_year(&pool).await;
+    let head = "Officer Count:,4,,,,,,,,,\n,,,,,,,,,,\n\
+        I.D. NUMBER,SURNAME,FIRST NAME,MIDDLE NAME (MI),COLLEGE,COURSE,EMAIL,CONTACT NUMBER,\
+        \"POSITION \n(AVP, VP, EVP, PRESIDENT)\",\"Division \n(Academics, HRD, etc)\",FACEBOOK LINK\n";
+    let row = |who: &str, post: &str| {
+        let (first, last) = who.split_once(' ').expect("two names");
+        let user = first.to_lowercase();
+        format!("120,{last},{first},M.,CCS,CS,{user}@dlsu.edu.ph,09,{post},link\n")
+    };
+    let good = [
+        row("Paolo Reyes", "President,N/A"),
+        row("Ella Tan", "EVP,Technology"),
+        row("Vic Santos", "VP,Systems And Infrastructure"),
+        row("Ana Lee", "AVP,Socio-Civic"),
+    ];
+    let import = async |rows: &str| {
+        let file = format!("{head}{rows}");
+        officers::import(&pool, file.as_bytes(), None, day("2026-09-01"), true)
+            .await
+            .expect("the import runs")
+    };
+    let Outcome::Rejected(problems) = import(&row("Ben Uy", "VP,Karaoke")).await else {
+        panic!("accepted");
+    };
+    assert_eq!(
+        problems,
+        [
+            "Row 4: there's no division called \"Karaoke\".",
+            "Row 4: the position Vice President needs a committee.",
+        ]
+    );
+    assert!(matches!(
+        import(&good.concat()).await,
+        Outcome::Ready { .. }
+    ));
+    assert_eq!(
+        saved(&pool).await,
+        [
+            "paolo@dlsu.edu.ph PRES 2026-08-01 2027-07-31",
+            "ella@dlsu.edu.ph EVP TECH 2026-08-01 2027-07-31",
+            "vic@dlsu.edu.ph VP TECH SI 2026-08-01 2027-07-31",
+            "ana@dlsu.edu.ph AVP EXT SOCIOCIVIC 2026-08-01 2027-07-31",
+        ]
+    );
+    let name: String = sqlx::query_scalar("select full_name from people where email like 'ella%'")
+        .fetch_one(&pool)
+        .await
+        .expect("one person");
+    assert_eq!(name, "Ella Tan");
 }

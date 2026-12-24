@@ -34,17 +34,19 @@ cargo run -- import-members members.csv --confirm            # the same, for mem
 
 Officers count as members, so they don't have to be in both lists.
 
-**Columns**
+**The Officers and Members tabs of the CSO organization database work as they are.** Export each tab as a CSV. You don't need the main page.
+
+For any other file, use these columns:
 
 | Column | What to write |
 |---|---|
-| Full name | |
+| Full name | Or First name and Surname |
 | Email | Their `@dlsu.edu.ph` address |
 | Position | *Officers only.* President, EVP, VP, DVP, AVP, CT or JO, or the full name |
 | Committee | *Officers only.* Blank for the President and EVPs |
 | Division | *Optional.* Only EVPs need it: Internals, Externals, Operations or Technology |
 | Area | *Optional.* For Technology AVPs |
-| Start date | *Optional.* Like `2026-08-24`. Without it, a new officer starts that day |
+| Start date | *Optional.* Like `2026-08-24`. Without it, the first list of the year starts with the year, and anyone added later starts that day |
 
 - Someone with two positions gets two rows.
 - In Excel, save the file as "CSV UTF-8" so names with ñ are read correctly.

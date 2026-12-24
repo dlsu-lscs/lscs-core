@@ -118,9 +118,9 @@ async fn reports_every_mistake_and_saves_nothing(pool: PgPool) {
     assert_eq!(
         problems,
         [
-            "Line 3: the name is missing.",
-            "Line 3: the email has to end in @dlsu.edu.ph.",
-            "Line 4: this email is also listed as \"Ana Lee\".",
+            "Row 3: the name is missing.",
+            "Row 3: the email has to end in @dlsu.edu.ph.",
+            "Row 4: this email is also listed as \"Ana Lee\".",
         ]
     );
     assert!(saved(&pool).await.is_empty());

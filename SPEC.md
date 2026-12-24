@@ -110,7 +110,7 @@ Uses the design already on `dev`.
 - **Everyone:** their own record and their roles.
 - **Directory admins:** people, yearly import, committees and positions, apps and keys, roles, and the change history.
 
-The officer list comes from the EVP for Internals. Officers and members are imported from two CSV files each year. Each import shows what would change and saves only after an admin confirms it. The columns are in the [README](README.md).
+The officer list comes from the EVP for Internals. Officers and members are imported each year from the two tabs of the CSO organization database, exported as CSV. Each import shows what would change and saves only after an admin confirms it. The columns are in the [README](README.md).
 
 ## Existing apps
 

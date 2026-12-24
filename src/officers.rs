@@ -46,7 +46,7 @@ struct Row {
     full_name: String,
     post: Post,
     starts_on: NaiveDate,
-    /// Without one, a new officer starts today and a current one keeps their date.
+    /// Without one, a current officer keeps the date they have.
     has_start_date: bool,
 }
 
@@ -125,19 +125,23 @@ pub async fn import(
         .await?;
     let year = years::find(&mut tx, year, today).await?;
     let catalog = Catalog::load(&mut tx).await?;
-    let (rows, mut problems) = read(file, &catalog, &year, today)?;
+    let existing = appointments(&mut tx, &year).await?;
+    // The first list of the year is for the whole year. Later ones add people from that day.
+    let default_start = if existing.is_empty() {
+        year.starts_on
+    } else {
+        today.max(year.starts_on)
+    };
+    let (rows, mut problems) = read(file, &catalog, &year, default_start)?;
 
-    let (open, ended): (Vec<_>, Vec<_>) = appointments(&mut tx, &year)
-        .await?
-        .into_iter()
-        .partition(|a| a.ends_on >= today);
+    let (open, ended): (Vec<_>, Vec<_>) = existing.into_iter().partition(|a| a.ends_on >= today);
     for row in &rows {
         let clash = ended
             .iter()
             .find(|a| a.post == row.post && a.starts_on.max(row.starts_on) <= a.ends_on);
         if let Some(earlier) = clash {
             problems.push(format!(
-                "Line {}: they already held this position until {}. Use a later start date.",
+                "Row {}: they already held this position until {}. Use a later start date.",
                 row.line, earlier.ends_on
             ));
         }
@@ -166,13 +170,13 @@ fn read(
     file: impl Read,
     catalog: &Catalog,
     year: &OfficerYear,
-    today: NaiveDate,
+    default_start: NaiveDate,
 ) -> Result<(Vec<Row>, Vec<String>)> {
     let mut posts = HashSet::new();
     let mut names: HashMap<String, String> = HashMap::new();
-    let required = ["Full name", "Email", "Position", "Committee"];
+    let required = ["Full name", "Email", "Position"];
     sheet::read(file, &required, |line| {
-        let row = read_row(line, catalog, year, today)?;
+        let row = read_row(line, catalog, year, default_start)?;
         let mut problems = Vec::new();
         if !posts.insert(row.post.clone()) {
             problems.push("this is listed twice.".to_owned());
@@ -195,7 +199,7 @@ fn read_row(
     line: &Line,
     catalog: &Catalog,
     year: &OfficerYear,
-    today: NaiveDate,
+    default_start: NaiveDate,
 ) -> std::result::Result<Row, Vec<String>> {
     let cell = |heading: &str| line.cell(heading);
     let mut problems = Vec::new();
@@ -212,8 +216,16 @@ fn read_row(
         }
         entry
     };
-    let mut division = lookup("Division", &catalog.divisions).map(|d| d.code);
-    let mut committee = lookup("Committee", &catalog.committees);
+    // The CSO database writes the committee under "Division", except for EVPs.
+    let mut committee = if line.cell("Committee").is_empty() {
+        find(&catalog.committees, line.cell("Division")).cloned()
+    } else {
+        lookup("Committee", &catalog.committees)
+    };
+    let mut division = match &committee {
+        Some(c) if line.cell("Committee").is_empty() => c.parent.clone(),
+        _ => lookup("Division", &catalog.divisions).map(|d| d.code),
+    };
     let area = lookup("Area", &catalog.areas);
 
     if let Some(area) = &area {
@@ -258,7 +270,7 @@ fn read_row(
 
     let written = cell("Start date");
     let starts_on = if written.is_empty() {
-        Some(today.max(year.starts_on))
+        Some(default_start)
     } else {
         NaiveDate::parse_from_str(written, "%Y-%m-%d").ok()
     };
@@ -312,9 +324,11 @@ fn warnings(rows: &[Row], catalog: &Catalog) -> Vec<String> {
             && r.post.area.is_none()
             && catalog.areas.iter().any(|a| a.parent == r.post.committee)
     });
-    crowded
-        .chain(no_area.map(|r| format!("Line {}: this Technology AVP has no area.", r.line)))
-        .collect()
+    let no_area = match no_area.count() {
+        0 => None,
+        n => Some(format!("{n} Technology AVPs have no area.")),
+    };
+    crowded.chain(no_area).collect()
 }
 
 async fn appointments(db: &mut PgConnection, year: &OfficerYear) -> Result<Vec<Appointment>> {
