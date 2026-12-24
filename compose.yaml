@@ -1,0 +1,17 @@
+# Local database only. The password is not a secret and is never used elsewhere.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: core
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: core_dev
+    ports: ['127.0.0.1:5436:5432']
+    volumes: ['db:/var/lib/postgresql']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U core -d core_dev']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  db:

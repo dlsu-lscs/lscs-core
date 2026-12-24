@@ -5,20 +5,20 @@ on:
     branches:
       - main
     paths:
-      - '**/*.go'
-      - 'go.mod'
-      - 'go.sum'
-      - 'Makefile'
+      - '**/*.rs'
+      - 'Cargo.*'
+      - 'migrations/**'
       - 'web/**'
       - '!.github/workflows/**'
   pull_request:
     branches:
+      - dev
+      - staging
       - main
     paths:
-      - '**/*.go'
-      - 'go.mod'
-      - 'go.sum'
-      - 'Makefile'
+      - '**/*.rs'
+      - 'Cargo.*'
+      - 'migrations/**'
       - 'web/**'
       - '!.github/workflows/**'
   workflow_dispatch:
@@ -48,22 +48,23 @@ jobs:
 
   api-test:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgres://core:local-only@localhost:5436/core_dev
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Go
-        uses: actions/setup-go@v4
-        with:
-          go-version: '1.24.x'
-          cache: true
-          cache-dependency-path: go.sum
+      - name: Start the database
+        run: docker compose up -d --wait db
 
-      - name: Build API
-        run: make build
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Lint API
+        run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Test API
-        run: go test ./...
+        run: cargo test --locked
 
   web-test:
     needs: changes

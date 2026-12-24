@@ -2,7 +2,9 @@
 
 LSCS Core is the one place that knows who is in LSCS, what position they hold this year, and what role that gives them in each LSCS tool.
 
-**Status:** draft, not approved. The Go version is saved under the tag `go-final`.
+**Status:** in progress. Step 1 of the build order is done.
+
+The Go version stays live on `main` until the apps that use it have moved. It's also saved under the tag `go-final`.
 
 ## Why
 
@@ -73,7 +75,7 @@ The access comes with the position, so when a DVP is replaced, the old one loses
 
 | Table | Holds |
 |---|---|
-| `people` | Name, DLSU email, active or not |
+| `people` | Name and DLSU email. Someone is active while they hold a position |
 | `officer_years` | Name, start and end dates |
 | `divisions`, `committees`, `areas`, `positions` | Codes and names. Each committee belongs to a division, and each area to a committee |
 | `appointments` | Person + position + officer year, with start and end dates, and a division, committee or area if the position has one |
@@ -82,7 +84,7 @@ The access comes with the position, so when a DVP is replaced, the old one loses
 | `role_grants` | A role given to a position or a person for one officer year |
 | `audit_log` | Who changed what, and when |
 
-Student IDs, contact numbers and social links aren't stored. No connected tool keeps them, and an ID number shouldn't identify people across tools. Add a field only when a tool needs it.
+Student IDs and contact numbers aren't stored. An ID number shouldn't identify people across tools. Add a field only when a tool needs it.
 
 ## API for tools
 
@@ -90,13 +92,13 @@ Each tool sends its own key from its backend. Keys are random, checked in the da
 
 | Request | Returns |
 |---|---|
-| `GET /members`, filtered by `division` or `committee` | Active members, their positions, and their roles in the calling tool |
+| `GET /members`, filtered by `division`, `committee` or `position` | Active members, their positions, and their roles in the calling tool |
 | `POST /member` with an email | The same for one person. The email is in the body to keep it out of access logs |
 | `GET /committees` | Committees and their codes |
 
 `GET /members` and `GET /committees` keep the fields both tools already read: `full_name`, `email`, `position_id`, `committee_id`, `committee_name`. `positions` and `roles` are added. `id` becomes a random ID instead of the student ID. For someone with several positions, `position_id` and `committee_id` hold the highest one.
 
-**Both tools need a small change.** Their example settings read only the `RND` committee and count only VPs as heads. The constitution has no `RND` committee, and the EVP for Technology has no committee at all, so they'd be left out. The tools should ask for the Technology division and use the roles Core returns.
+**Both tools need a small change.** Their example settings read only the `RND` committee and count only VPs as heads. The constitution has no `RND` committee, and the EVP for Technology is returned under `CORE`, so they'd be left out. The tools should ask for the Technology division and use the roles Core returns.
 
 **Keeping tools up to date:** each tool keeps its own copy and refreshes it at sign-in and every hour, so removing someone takes effect within an hour. If Core is down, tools keep working from their last copy.
 
@@ -109,13 +111,31 @@ Uses the design already on `dev`.
 
 The officer list comes from the EVP for Internals. The yearly import takes it as a CSV with full name, DLSU email, position, division, committee, area and start date, shows what would change, and saves only after an admin confirms it.
 
+## Existing apps
+
+These call the Go version today:
+
+| App | What it uses |
+|---|---|
+| lscs-cms | `POST /member`, and sets a role from `committee_id` |
+| dlsu-lscs-website | `GET /members` filtered by `position` and `committee`, with photos, Discord and Telegram |
+| lscs-links | `POST /member` at sign-in |
+| scoreboard-node-api | `POST /member`, and stores the student ID from `id`. Not known whether it's still in use |
+
+- **The new version gets its own address and database.** Each app moves by changing its address and key, and the Go version is shut down once nothing calls it.
+- **Requests and field names stay the same,** including the `position` filter.
+- **Existing codes are kept.** `PUBS` is Publicity and Creatives. The new Technology committees are `DI` and `SI`, which lscs-cms already accepts.
+- **The President and EVPs are returned with the committee `CORE`,** because the website and lscs-cms expect it.
+- **Photo, Discord and Telegram are optional fields,** added before the website moves and returned only to apps that need them.
+
 ## Stack
 
-The same as lscs-tech-dashboard: TypeScript, Express 5, PostgreSQL, Drizzle, Better Auth and Next.js, in one repo with `apps/api`, `apps/web` and `packages/shared`.
+- **API:** Rust, with Axum, SQLx and PostgreSQL. A different language from the other tools is a deliberate choice by the Tech Lead.
+- **Web app:** Next.js, in `web/`. It still talks to the Go version and is connected in step 4.
 
 ## Build order
 
-1. People, officer years, divisions, committees, positions, and the yearly import
+1. People, officer years, divisions, committees, positions, and the yearly import *(done, run from the command line)*
 2. Apps, keys, and the API for tools
 3. Roles and the change history
 4. Google sign-in and the admin pages
@@ -125,7 +145,7 @@ Each step comes with tests against a real database, including tests that the wro
 
 ## Not in this version
 
-Regular and honorary members, the Laguna campus, profile photos, events, finance, publicity, and one shared sign-in for every tool.
+Regular and honorary members, the Laguna campus, events, finance, publicity, and one shared sign-in for every tool.
 
 ## Decided
 
