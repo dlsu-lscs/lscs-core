@@ -1,0 +1,108 @@
+name: Deploy dev
+
+# Tests, builds and deploys the new version from `dev`. It never touches the live apps on `main`.
+# Everything here is skipped until the variable DEV_API_URL is set. See "Deploy" in the README.
+on:
+  push:
+    branches:
+      - dev
+    paths-ignore:
+      - '**/*.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev
+
+jobs:
+  test:
+    if: vars.DEV_API_URL != ''
+    uses: ./.github/workflows/001-test.yml
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+    strategy:
+      matrix:
+        include:
+          - app: api
+            context: .
+          - app: web
+            context: web
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.app }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish the image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:dev
+            ${{ env.IMAGE }}:dev-${{ github.sha }}
+          build-args: ${{ matrix.app == 'web' && format('NEXT_PUBLIC_API_URL={0}', vars.DEV_API_URL) || '' }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,scope=${{ matrix.app }},mode=max
+
+      # Results are in the repo's Security tab. They don't stop the deployment.
+      - name: Scan the image for known security problems
+        id: scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        continue-on-error: true
+        with:
+          image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          format: sarif
+          output: scan.sarif
+          severity: CRITICAL,HIGH
+
+      - name: Save the scan results
+        if: steps.scan.outcome == 'success'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: scan.sarif
+          category: ${{ matrix.app }}
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - app: api
+            id: DEV_DOKPLOY_API_APPLICATION_ID
+          - app: web
+            id: DEV_DOKPLOY_WEB_APPLICATION_ID
+
+    steps:
+      - name: Tell Dokploy to deploy the ${{ matrix.app }}
+        env:
+          URL: ${{ secrets.DOKPLOY_URL }}
+          KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          APP: ${{ secrets[matrix.id] }}
+        run: |
+          if [ -z "$APP" ]; then
+            echo "::error::Add the secret ${{ matrix.id }}"
+            exit 1
+          fi
+          curl --fail --silent --show-error --output /dev/null --max-time 60 \
+            --header "x-api-key: $KEY" \
+            --json "{\"applicationId\": \"$APP\"}" \
+            "$URL/api/application.deploy"

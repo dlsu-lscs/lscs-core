@@ -6,7 +6,7 @@ The old Go version is live on `main` and saved under the tag `go-final`, with it
 
 ## Rules
 
-- **Never merge `dev` into `main`** until the new version has its own deployment. `main` is the live Go version, and merging web changes there deploys them.
+- **Never merge `dev` into `main`** until the new version has its own deployment. `main` is the live Go version.
 - **This repo is public.** Never commit officer or member lists, names, emails or credentials. Use made-up people in tests.
 - **Leave out the Laguna campus.**
 - Branch from `dev` and open pull requests to `dev`.
@@ -47,6 +47,12 @@ cargo test
 - Don't use `unwrap()`. Return the error, or use `expect` where failing is impossible.
 - Test with `#[sqlx::test(migrator = "MIGRATIONS")]`, including the cases that must be refused.
 - Error messages are read by officers, so say what to fix in plain words.
+
+## Deployment
+
+- `.github/workflows/002-deploy-dev.yml` deploys `dev`. The live workflows are only on `main`.
+- Pin actions from outside GitHub to a full commit, like `docker/login-action@8aa5831... # v4.8.0`.
+- `.dockerignore` lists what goes into the API image. Everything else stays out.
 
 ## Web app
 

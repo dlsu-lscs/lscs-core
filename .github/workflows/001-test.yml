@@ -11,6 +11,8 @@ on:
       - 'openapi.json'
       - 'compose.yaml'
       - 'migrations/**'
+      - 'Dockerfile'
+      - '.dockerignore'
       - 'web/**'
       - '.github/workflows/001-test.yml'
   pull_request:
@@ -25,9 +27,12 @@ on:
       - 'openapi.json'
       - 'compose.yaml'
       - 'migrations/**'
+      - 'Dockerfile'
+      - '.dockerignore'
       - 'web/**'
       - '.github/workflows/001-test.yml'
   workflow_dispatch:
+  workflow_call: # from 002-deploy-dev.yml
 
 permissions:
   contents: read

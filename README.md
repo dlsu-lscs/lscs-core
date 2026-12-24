@@ -95,3 +95,24 @@ For the web app, run `pnpm format:check`, `pnpm lint`, `pnpm type-check` and `pn
 ```bash
 cargo run -- openapi > openapi.json
 ```
+
+## Deploy
+
+Every push to `dev` is tested, built into two images (`lscs-core-api:dev` and `lscs-core-web:dev` on GHCR) and deployed by Dokploy. It never touches the live apps on `main`. Until it's set up, GitHub skips all of this.
+
+**Set up once**
+
+1. In Dokploy, add a PostgreSQL database, an API app and a web app, each separate from the live ones.
+2. Give the API app the settings in [.env.example](.env.example), with its real addresses. It updates its own database structure when it starts.
+3. In the Google client, add `<API address>/auth/google/callback` as a redirect address.
+4. In GitHub, under **Settings → Secrets and variables → Actions**, add these. Add the variable last, because it turns deployments on.
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `DEV_DOKPLOY_API_APPLICATION_ID` | The new API app's ID |
+| Secret | `DEV_DOKPLOY_WEB_APPLICATION_ID` | The new web app's ID |
+| Variable | `DEV_API_URL` | The new API's address |
+
+`DOKPLOY_URL` and `DOKPLOY_API_KEY` are already there.
+
+**Release a version:** push a tag like `v3.0.0`. GitHub then writes a release that lists what changed.

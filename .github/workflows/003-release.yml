@@ -1,0 +1,27 @@
+name: Release
+
+# Pushing a tag like v3.0.0 writes a GitHub release that lists what changed.
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+
+    steps:
+      - name: Create the release
+        run: |
+          case "$TAG" in
+            *-*) kind=--prerelease ;; # such as v3.0.0-alpha.1
+            *) kind=--latest ;;
+          esac
+          gh release create "$TAG" --verify-tag --generate-notes "$kind"

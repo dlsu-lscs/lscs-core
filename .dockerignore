@@ -1,0 +1,6 @@
+# Only what the API needs, so member lists and .env files never end up in an image.
+*
+!Cargo.toml
+!Cargo.lock
+!migrations
+!src
