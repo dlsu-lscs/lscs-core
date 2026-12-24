@@ -41,7 +41,7 @@ export function Profile() {
                 <TextField
                   label="Nickname"
                   name="nickname"
-                  defaultValue={me.nickname ?? ''}
+                  defaultValue={me.nickname}
                   maxLength={100}
                 />
                 <TextField
@@ -49,21 +49,21 @@ export function Profile() {
                   name="contact_number"
                   type="tel"
                   autoComplete="tel"
-                  defaultValue={me.contact_number ?? ''}
+                  defaultValue={me.contact_number}
                   maxLength={32}
                 />
                 <TextField
                   label="Telegram"
                   name="telegram"
                   placeholder="@username"
-                  defaultValue={me.telegram ?? ''}
+                  defaultValue={me.telegram}
                   maxLength={100}
                 />
                 <TextField
                   label="Discord"
                   name="discord"
                   placeholder="username"
-                  defaultValue={me.discord ?? ''}
+                  defaultValue={me.discord}
                   maxLength={32}
                 />
               </div>
@@ -72,10 +72,10 @@ export function Profile() {
                 name="fb_link"
                 inputMode="url"
                 placeholder="https://facebook.com/…"
-                defaultValue={me.fb_link ?? ''}
+                defaultValue={me.fb_link}
                 maxLength={255}
               />
-              <TextField label="Interests" name="interests" defaultValue={me.interests ?? ''} />
+              <TextField label="Interests" name="interests" defaultValue={me.interests} />
             </Form>
           </Section>
         </>

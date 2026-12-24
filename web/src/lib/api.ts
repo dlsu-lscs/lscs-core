@@ -1,25 +1,26 @@
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
+/** Details that aren’t set are empty strings. */
 export interface Member {
   id: number;
   email: string;
   full_name: string;
-  nickname: string | null;
-  image_url: string | null;
-  committee_id: string | null;
-  committee_name: string | null;
-  division_id: string | null;
-  division_name: string | null;
-  position_id: string | null;
-  position_name: string | null;
-  house_name: string | null;
-  contact_number: string | null;
-  college: string | null;
-  program: string | null;
-  interests: string | null;
-  discord: string | null;
-  fb_link: string | null;
-  telegram: string | null;
+  nickname: string;
+  image_url: string;
+  committee_id: string;
+  committee_name: string;
+  division_id: string;
+  division_name: string;
+  position_id: string;
+  position_name: string;
+  house_name: string;
+  contact_number: string;
+  college: string;
+  program: string;
+  interests: string;
+  discord: string;
+  fb_link: string;
+  telegram: string;
 }
 
 export interface ApiKey {

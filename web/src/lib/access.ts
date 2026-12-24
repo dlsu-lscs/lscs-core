@@ -5,4 +5,4 @@ import type { Member } from './api';
 export const canSeeApiKeys = (me: Member) => me.committee_id === 'RND';
 
 export const canCreateApiKeys = (me: Member) =>
-  canSeeApiKeys(me) && ['AVP', 'VP', 'EVP', 'PRES'].includes(me.position_id ?? '');
+  canSeeApiKeys(me) && ['AVP', 'VP', 'EVP', 'PRES'].includes(me.position_id);
