@@ -21,7 +21,7 @@ cargo run -- migrate
 Everything belongs to an officer year and ends with it, so each new year starts with a new import.
 
 ```bash
-cargo run -- add-year "AY 2026-2027" 2026-08-01 2027-07-31   # once a year, with the real dates
+cargo run -- add-year "AY 2026-2027" 2026-09-01 2027-08-31   # once a year, September 1 to August 31
 cargo run -- import-officers officers.csv                    # shows what would change
 cargo run -- import-officers officers.csv --confirm          # saves it
 cargo run -- import-members members.csv --confirm            # the same, for members

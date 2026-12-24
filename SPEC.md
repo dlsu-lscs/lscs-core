@@ -167,6 +167,7 @@ The Laguna campus, events, finance, publicity, and one shared sign-in for every 
 - LSCS Core holds officers and members. Apps can check whether someone is a member without getting the whole member list.
 - The officer list comes from the EVP for Internals.
 - Directory admins are the positions listed above.
+- An officer year runs from September 1 to August 31.
 
 ## To decide
 
