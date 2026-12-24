@@ -2,7 +2,7 @@
 
 An API in Rust and a web app in Next.js. **Read [SPEC.md](SPEC.md) first.** It has the design, the build order, and what's done.
 
-`PLAN.md`, `openspec/` and the logs before 2026-12-24 describe the old Go version, which is live on `main`. Don't follow them for new work.
+The old Go version is live on `main` and saved under the tag `go-final`, with its plans and logs. Don't follow it for new work.
 
 ## Rules
 
