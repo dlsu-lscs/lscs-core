@@ -7,7 +7,7 @@ The old Go version is live on `main` and saved under the tag `go-final`, with it
 ## Rules
 
 - **Never merge `dev` into `main`** until the new version has its own deployment. `main` is the live Go version, and merging web changes there deploys them.
-- **This repo is public.** Never commit officer lists, names, emails or credentials. Use made-up people in tests.
+- **This repo is public.** Never commit officer or member lists, names, emails or credentials. Use made-up people in tests.
 - **Leave out the Laguna campus.**
 - Branch from `dev` and open pull requests to `dev`.
 - Log major changes in `logs/<date>-<time>-<title>.md`.
@@ -17,7 +17,9 @@ The old Go version is live on `main` and saved under the tag `go-final`, with it
 ```
 migrations/      Database structure, and the divisions, committees and positions
 src/main.rs      Command line
-src/import.rs    The yearly officer import
+src/officers.rs  The officer import
+src/members.rs   The member import
+src/sheet.rs     Reads CSV files for both imports
 src/years.rs     Officer years
 src/catalog.rs   Looks up divisions, committees, areas and positions
 tests/           Tests against a real database

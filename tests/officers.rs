@@ -1,7 +1,7 @@
 //! Each test gets its own new database, built by the real migrations. Everyone here is made up.
 
 use chrono::NaiveDate;
-use lscs_core::import::{self, Outcome};
+use lscs_core::officers::{self, Outcome};
 use lscs_core::{MIGRATIONS, years};
 use sqlx::PgPool;
 
@@ -24,7 +24,7 @@ async fn add_year(pool: &PgPool) {
 
 async fn run(pool: &PgPool, rows: &[&str], today: &str, confirm: bool) -> Outcome {
     let file = HEADER.to_owned() + &rows.concat();
-    import::run(pool, file.as_bytes(), None, day(today), confirm)
+    officers::import(pool, file.as_bytes(), None, day(today), confirm)
         .await
         .expect("the import runs")
 }
@@ -190,7 +190,7 @@ async fn reports_every_mistake_and_saves_nothing(pool: PgPool) {
             "Line 3: the name is missing.",
             "Line 3: the email has to end in @dlsu.edu.ph.",
             "Line 3: Finance isn't part of that division.",
-            "Line 3: write the start date like 2026-08-24.",
+            "Line 3: write the start date like 2026-08-24, or leave it blank.",
             "Line 4: there's no committee called \"RND\".",
             "Line 4: there's no position called \"Boss\".",
             "Line 4: the start date has to be within AY 2026-2027, from 2026-08-01 to 2027-07-31.",
@@ -229,18 +229,15 @@ async fn warns_about_unusual_lists_but_allows_them(pool: PgPool) {
 async fn handles_files_from_excel(pool: PgPool) {
     add_year(&pool).await;
     let import = async |bytes: Vec<u8>| {
-        import::run(&pool, bytes.as_slice(), None, day("2026-09-01"), true).await
+        officers::import(&pool, bytes.as_slice(), None, day("2026-09-01"), true).await
     };
     let error = async |bytes: Vec<u8>| import(bytes).await.expect_err("refused").to_string();
 
     assert_eq!(
         error(b"Full name,Email\n".to_vec()).await,
-        "The file is missing these columns: Position, Division, Committee, Start date."
+        "The file is missing these columns: Position, Committee."
     );
-    assert_eq!(
-        error(HEADER.into()).await,
-        "The file has no officers in it."
-    );
+    assert_eq!(error(HEADER.into()).await, "The file has no one in it.");
     let old_encoding = [
         HEADER.as_bytes(),
         b"Ni\xf1a Bay,nina@dlsu.edu.ph,JO,,,,2026-08-24\n",
@@ -271,7 +268,7 @@ async fn two_imports_at_once_do_not_repeat_anyone(pool: PgPool) {
 #[sqlx::test(migrator = "MIGRATIONS")]
 async fn needs_an_officer_year_that_has_not_ended(pool: PgPool) {
     let import = async |year, today| {
-        import::run(&pool, HEADER.as_bytes(), year, day(today), true)
+        officers::import(&pool, HEADER.as_bytes(), year, day(today), true)
             .await
             .expect_err("refused")
             .to_string()
@@ -306,4 +303,27 @@ async fn the_database_refuses_a_committee_in_the_wrong_division(pool: PgPool) {
         .execute(&pool)
         .await;
     assert!(result.is_err());
+}
+
+#[sqlx::test(migrator = "MIGRATIONS")]
+async fn start_dates_are_optional(pool: PgPool) {
+    add_year(&pool).await;
+    let short = "Name,Email address,Position,Committee\n";
+    let import = async |rows: &str, today| {
+        let file = format!("{short}{rows}");
+        let outcome = officers::import(&pool, file.as_bytes(), None, day(today), true).await;
+        assert!(matches!(outcome, Ok(Outcome::Ready { .. })), "{outcome:?}");
+    };
+    let vic = "Vic Santos,vic@dlsu.edu.ph,VP,Finance\n";
+    let new = "Nico Lim,nico@dlsu.edu.ph,DVP,Finance\n";
+    import(vic, "2026-09-01").await;
+    import(&format!("{vic}{new}"), "2026-10-01").await;
+    assert_eq!(
+        saved(&pool).await,
+        [
+            "vic@dlsu.edu.ph VP OPS FIN 2026-09-01 2027-07-31",
+            "nico@dlsu.edu.ph DVP OPS FIN 2026-10-01 2027-07-31",
+        ],
+        "a new officer starts that day, and a current one keeps their date"
+    );
 }

@@ -4,12 +4,11 @@ use std::process::ExitCode;
 
 use anyhow::{Context, Result};
 use chrono::NaiveDate;
-use clap::{Parser, Subcommand};
-use lscs_core::import::{self, Outcome};
-use lscs_core::{MIGRATIONS, years};
+use clap::{Args, Parser, Subcommand};
+use lscs_core::{MIGRATIONS, members, officers, years};
 use sqlx::PgPool;
 
-/// LSCS Core: who the officers are and which position each one holds.
+/// LSCS Core: who the members and officers are, and which position each officer holds.
 #[derive(Parser)]
 struct Cli {
     #[arg(long, env, hide_env_values = true)]
@@ -28,15 +27,27 @@ enum Command {
         starts_on: NaiveDate,
         ends_on: NaiveDate,
     },
-    /// Show what an officer list would change. Saves it only with --confirm
-    Import {
-        file: PathBuf,
-        /// The officer year. Defaults to the one that covers today
-        #[arg(long)]
-        year: Option<String>,
-        #[arg(long)]
-        confirm: bool,
-    },
+    /// Show what an officer list would change. Anyone not in it loses their position
+    ImportOfficers(ImportArgs),
+    /// Show how many members a list would add. It never removes anyone
+    ImportMembers(ImportArgs),
+}
+
+#[derive(Args)]
+struct ImportArgs {
+    file: PathBuf,
+    /// The officer year. Defaults to the one that covers today
+    #[arg(long)]
+    year: Option<String>,
+    /// Save the changes
+    #[arg(long)]
+    confirm: bool,
+}
+
+impl ImportArgs {
+    fn open(&self) -> Result<File> {
+        File::open(&self.file).with_context(|| format!("Couldn't open {}", self.file.display()))
+    }
 }
 
 #[tokio::main]
@@ -60,31 +71,26 @@ async fn main() -> Result<ExitCode> {
             years::add(&pool, &name, starts_on, ends_on).await?;
             println!("Added {name}.");
         }
-        Command::Import {
-            file,
-            year,
-            confirm,
-        } => {
-            let file =
-                File::open(&file).with_context(|| format!("Couldn't open {}", file.display()))?;
+        Command::ImportOfficers(args) => {
+            let year = args.year.as_deref();
             let outcome =
-                import::run(&pool, file, year.as_deref(), years::today(), confirm).await?;
-            return Ok(report(outcome));
+                officers::import(&pool, args.open()?, year, years::today(), args.confirm).await?;
+            return Ok(report_officers(outcome));
+        }
+        Command::ImportMembers(args) => {
+            let year = args.year.as_deref();
+            let outcome =
+                members::import(&pool, args.open()?, year, years::today(), args.confirm).await?;
+            return Ok(report_members(outcome));
         }
     }
     Ok(ExitCode::SUCCESS)
 }
 
-fn report(outcome: Outcome) -> ExitCode {
+fn report_officers(outcome: officers::Outcome) -> ExitCode {
     match outcome {
-        Outcome::Rejected(problems) => {
-            eprintln!("Nothing was saved. Fix these in the file first:");
-            for problem in problems {
-                eprintln!("  {problem}");
-            }
-            ExitCode::FAILURE
-        }
-        Outcome::Ready {
+        officers::Outcome::Rejected(problems) => rejected(&problems),
+        officers::Outcome::Ready {
             year,
             changes,
             warnings,
@@ -96,15 +102,46 @@ fn report(outcome: Outcome) -> ExitCode {
             for warning in warnings {
                 println!("Check: {warning}");
             }
-            match (changes.len(), saved) {
-                (0, _) => println!("{} already matches this file.", year.name),
-                (n, true) => println!("Saved {n} changes to {}.", year.name),
-                (n, false) => println!(
-                    "{n} changes to {}. Nothing is saved yet. Run it again with --confirm to save.",
-                    year.name
-                ),
+            match changes.len() {
+                0 => println!("{} already matches this file.", year.name),
+                n => println!("{n} changes to {}. {}", year.name, status(saved)),
             }
             ExitCode::SUCCESS
         }
     }
+}
+
+fn report_members(outcome: members::Outcome) -> ExitCode {
+    match outcome {
+        members::Outcome::Rejected(problems) => rejected(&problems),
+        members::Outcome::Ready {
+            year,
+            added,
+            already_members,
+            saved,
+        } => {
+            println!(
+                "{added} new members for {}, and {already_members} already in it. {}",
+                year.name,
+                status(saved)
+            );
+            ExitCode::SUCCESS
+        }
+    }
+}
+
+fn status(saved: bool) -> &'static str {
+    if saved {
+        "Saved."
+    } else {
+        "Nothing is saved yet. Run it again with --confirm to save."
+    }
+}
+
+fn rejected(problems: &[String]) -> ExitCode {
+    eprintln!("Nothing was saved. Fix these in the file first:");
+    for problem in problems {
+        eprintln!("  {problem}");
+    }
+    ExitCode::FAILURE
 }

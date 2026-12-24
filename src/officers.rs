@@ -1,15 +1,16 @@
-//! The yearly officer import. The file is the whole list, so anyone missing from it is removed.
+//! The officer import. The file is the whole list, so anyone missing from it is removed.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::io::Read;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use chrono::{Days, NaiveDate};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use crate::catalog::{Catalog, find, simplify};
+use crate::catalog::{Catalog, find};
+use crate::sheet::{self, Line};
 use crate::years::{self, OfficerYear};
 
 /// What someone holds: a position, and where.
@@ -45,6 +46,8 @@ struct Row {
     full_name: String,
     post: Post,
     starts_on: NaiveDate,
+    /// Without one, a new officer starts today and a current one keeps their date.
+    has_start_date: bool,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -108,7 +111,7 @@ pub enum Outcome {
 }
 
 /// Works out every change and tries it in the database, then keeps it only if `confirm` is set.
-pub async fn run(
+pub async fn import(
     pool: &PgPool,
     file: impl Read,
     year: Option<&str>,
@@ -122,7 +125,7 @@ pub async fn run(
         .await?;
     let year = years::find(&mut tx, year, today).await?;
     let catalog = Catalog::load(&mut tx).await?;
-    let (rows, mut problems) = read(file, &catalog, &year)?;
+    let (rows, mut problems) = read(file, &catalog, &year, today)?;
 
     let (open, ended): (Vec<_>, Vec<_>) = appointments(&mut tx, &year)
         .await?
@@ -158,108 +161,45 @@ pub async fn run(
     })
 }
 
-const REQUIRED: [&str; 6] = [
-    "Full name",
-    "Email",
-    "Position",
-    "Division",
-    "Committee",
-    "Start date",
-];
-
-/// Reads every row and reports every mistake at once, so the list is fixed in one go.
-fn read(file: impl Read, catalog: &Catalog, year: &OfficerYear) -> Result<(Vec<Row>, Vec<String>)> {
-    let mut reader = csv::ReaderBuilder::new()
-        .flexible(true)
-        .trim(csv::Trim::All)
-        .from_reader(file);
-    // Excel marks the start of the file with an invisible character, which `simplify` drops.
-    let headers: Vec<String> = reader
-        .headers()
-        .map_err(unreadable)?
-        .iter()
-        .map(|h| match simplify(h).as_str() {
-            "dlsuemail" => "email".to_owned(),
-            other => other.to_owned(),
-        })
-        .collect();
-    let missing: Vec<&str> = REQUIRED
-        .into_iter()
-        .filter(|name| !headers.contains(&simplify(name)))
-        .collect();
-    if !missing.is_empty() {
-        bail!("The file is missing these columns: {}.", missing.join(", "));
-    }
-
-    let (mut rows, mut problems) = (Vec::<Row>::new(), Vec::new());
-    let mut names: HashMap<String, String> = HashMap::new();
-    for record in reader.records() {
-        let record = record.map_err(unreadable)?;
-        if record.iter().all(str::is_empty) {
-            continue;
-        }
-        let line = record.position().map_or(0, |p| p.line());
-        let cell = |name: &str| {
-            let column = headers.iter().position(|h| *h == simplify(name));
-            column.and_then(|i| record.get(i)).unwrap_or("")
-        };
-        match read_row(line, cell, catalog, year) {
-            Ok(row) => {
-                if rows.iter().any(|r| r.post == row.post) {
-                    problems.push(format!("Line {line}: this is listed twice."));
-                }
-                let name = names
-                    .entry(row.post.email.clone())
-                    .or_insert_with(|| row.full_name.clone());
-                if *name != row.full_name {
-                    problems.push(format!(
-                        "Line {line}: this email is also listed as \"{name}\"."
-                    ));
-                }
-                rows.push(row);
-            }
-            Err(found) => {
-                problems.extend(found.into_iter().map(|p| format!("Line {line}: {p}")));
-            }
-        }
-    }
-    if rows.is_empty() && problems.is_empty() {
-        bail!("The file has no officers in it.");
-    }
-    Ok((rows, problems))
-}
-
-fn unreadable(error: csv::Error) -> anyhow::Error {
-    match error.kind() {
-        csv::ErrorKind::Utf8 { .. } => {
-            anyhow::anyhow!("Save the file as \"CSV UTF-8\", so names with ñ are read correctly.")
-        }
-        _ => anyhow::anyhow!("Couldn't read the file as CSV: {error}"),
-    }
-}
-
-fn read_row<'a>(
-    line: u64,
-    cell: impl Fn(&str) -> &'a str,
+/// Reads every officer in the file, and every mistake.
+fn read(
+    file: impl Read,
     catalog: &Catalog,
     year: &OfficerYear,
-) -> std::result::Result<Row, Vec<String>> {
-    let mut problems = Vec::new();
+    today: NaiveDate,
+) -> Result<(Vec<Row>, Vec<String>)> {
+    let mut posts = HashSet::new();
+    let mut names: HashMap<String, String> = HashMap::new();
+    let required = ["Full name", "Email", "Position", "Committee"];
+    sheet::read(file, &required, |line| {
+        let row = read_row(line, catalog, year, today)?;
+        let mut problems = Vec::new();
+        if !posts.insert(row.post.clone()) {
+            problems.push("this is listed twice.".to_owned());
+        }
+        let name = names
+            .entry(row.post.email.clone())
+            .or_insert_with(|| row.full_name.clone());
+        if *name != row.full_name {
+            problems.push(format!("this email is also listed as \"{name}\"."));
+        }
+        if problems.is_empty() {
+            Ok(row)
+        } else {
+            Err(problems)
+        }
+    })
+}
 
-    let full_name = cell("Full name")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    if full_name.is_empty() {
-        problems.push("the name is missing.".to_owned());
-    }
-    let email = cell("Email").to_lowercase();
-    let is_dlsu = email
-        .strip_suffix("@dlsu.edu.ph")
-        .is_some_and(|user| !user.is_empty() && !user.contains([' ', '@', '<', ',']));
-    if !is_dlsu {
-        problems.push("the email has to end in @dlsu.edu.ph.".to_owned());
-    }
+fn read_row(
+    line: &Line,
+    catalog: &Catalog,
+    year: &OfficerYear,
+    today: NaiveDate,
+) -> std::result::Result<Row, Vec<String>> {
+    let cell = |heading: &str| line.cell(heading);
+    let mut problems = Vec::new();
+    let (full_name, email) = line.person(&mut problems);
 
     let mut lookup = |what: &str, entries: &[crate::catalog::Entry]| {
         let text = cell(what);
@@ -316,9 +256,16 @@ fn read_row<'a>(
         },
     }
 
-    let starts_on = NaiveDate::parse_from_str(cell("Start date"), "%Y-%m-%d").ok();
+    let written = cell("Start date");
+    let starts_on = if written.is_empty() {
+        Some(today.max(year.starts_on))
+    } else {
+        NaiveDate::parse_from_str(written, "%Y-%m-%d").ok()
+    };
     match starts_on {
-        None => problems.push("write the start date like 2026-08-24.".to_owned()),
+        None => {
+            problems.push("write the start date like 2026-08-24, or leave it blank.".to_owned())
+        }
         Some(date) if date < year.starts_on || date > year.ends_on => problems.push(format!(
             "the start date has to be within {}, from {} to {}.",
             year.name, year.starts_on, year.ends_on
@@ -328,7 +275,7 @@ fn read_row<'a>(
 
     match (position, starts_on) {
         (Some(position), Some(starts_on)) if problems.is_empty() => Ok(Row {
-            line,
+            line: line.number,
             full_name,
             post: Post {
                 email,
@@ -338,6 +285,7 @@ fn read_row<'a>(
                 area: area.map(|a| a.code),
             },
             starts_on,
+            has_start_date: !written.is_empty(),
         }),
         _ => Err(problems),
     }
@@ -449,7 +397,7 @@ async fn save_appointments(
     }
     for row in rows {
         match open.iter().find(|a| a.post == row.post) {
-            Some(old) if old.starts_on == row.starts_on => {}
+            Some(old) if old.starts_on == row.starts_on || !row.has_start_date => {}
             Some(old) => {
                 sqlx::query("update appointments set starts_on = $2 where id = $1")
                     .bind(old.id)

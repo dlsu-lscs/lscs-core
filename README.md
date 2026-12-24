@@ -1,6 +1,6 @@
 # LSCS Core
 
-LSCS Core knows who the officers of La Salle Computer Society are, what position each one holds, and what role that gives them in each LSCS tool.
+LSCS Core knows who the members and officers of La Salle Computer Society are, what position each officer holds, and what role that gives them in each LSCS tool.
 
 **This branch is a rewrite in Rust and isn't deployed.** The live version is the Go code on `main`. Don't merge `dev` into `main` until the new version has its own deployment.
 
@@ -16,30 +16,40 @@ docker compose up -d --wait db
 cargo run -- migrate
 ```
 
-## Import the officer list
+## Import the lists
+
+Everything belongs to an officer year and ends with it, so each new year starts with a new import.
 
 ```bash
 cargo run -- add-year "AY 2026-2027" 2026-08-01 2027-07-31   # once a year, with the real dates
-cargo run -- import officers.csv                             # shows what would change
-cargo run -- import officers.csv --confirm                   # saves it
+cargo run -- import-officers officers.csv                    # shows what would change
+cargo run -- import-officers officers.csv --confirm          # saves it
+cargo run -- import-members members.csv --confirm            # the same, for members
 ```
 
-**The file is the whole list.** Anyone who isn't in it loses their position that day, so always import the full list, not only the changes.
+| List | Importing it again in the same year |
+|---|---|
+| Officers | **The file is the whole list.** Anyone who isn't in it loses their position that day |
+| Members | Only adds people, so you can import late sign-ups on their own |
+
+Officers count as members, so they don't have to be in both lists.
+
+**Columns**
 
 | Column | What to write |
 |---|---|
 | Full name | |
 | Email | Their `@dlsu.edu.ph` address |
-| Position | President, EVP, VP, DVP, AVP, CT or JO, or the full name |
-| Division | Internals, Externals, Operations or Technology. Blank for the President |
-| Committee | Blank for the President and EVPs |
-| Area | Technology AVPs only |
-| Start date | Like `2026-08-24` |
+| Position | *Officers only.* President, EVP, VP, DVP, AVP, CT or JO, or the full name |
+| Committee | *Officers only.* Blank for the President and EVPs |
+| Division | *Optional.* Only EVPs need it: Internals, Externals, Operations or Technology |
+| Area | *Optional.* For Technology AVPs |
+| Start date | *Optional.* Like `2026-08-24`. Without it, a new officer starts that day |
 
 - Someone with two positions gets two rows.
 - In Excel, save the file as "CSV UTF-8" so names with ñ are read correctly.
-- Other columns are ignored and never stored.
-- This repo is public, so never commit the list. Git ignores CSV and Excel files in the main folder.
+- Other columns, such as ID numbers, are ignored and never stored.
+- This repo is public, so never commit a list. Git ignores CSV and Excel files in the main folder.
 
 ## Check your changes
 

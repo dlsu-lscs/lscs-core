@@ -75,7 +75,8 @@ The access comes with the position, so when a DVP is replaced, the old one loses
 
 | Table | Holds |
 |---|---|
-| `people` | Name and DLSU email. Someone is active while they hold a position |
+| `people` | Name and DLSU email |
+| `memberships` | Person + officer year. Holding a position also makes someone a member |
 | `officer_years` | Name, start and end dates |
 | `divisions`, `committees`, `areas`, `positions` | Codes and names. Each committee belongs to a division, and each area to a committee |
 | `appointments` | Person + position + officer year, with start and end dates, and a division, committee or area if the position has one |
@@ -92,8 +93,8 @@ Each tool sends its own key from its backend. Keys are random, checked in the da
 
 | Request | Returns |
 |---|---|
-| `GET /members`, filtered by `division`, `committee` or `position` | Active members, their positions, and their roles in the calling tool |
-| `POST /member` with an email | The same for one person. The email is in the body to keep it out of access logs |
+| `GET /members`, filtered by `division`, `committee` or `position` | Current officers, their positions, and their roles in the calling tool |
+| `POST /member` with an email | The same for one person, or "not found" if they aren't a member this year. Regular members have the position `MEM`. The email is in the body to keep it out of access logs |
 | `GET /committees` | Committees and their codes |
 
 `GET /members` and `GET /committees` keep the fields both tools already read: `full_name`, `email`, `position_id`, `committee_id`, `committee_name`. `positions` and `roles` are added. `id` becomes a random ID instead of the student ID. For someone with several positions, `position_id` and `committee_id` hold the highest one.
@@ -109,7 +110,7 @@ Uses the design already on `dev`.
 - **Everyone:** their own record and their roles.
 - **Directory admins:** people, yearly import, committees and positions, apps and keys, roles, and the change history.
 
-The officer list comes from the EVP for Internals. The yearly import takes it as a CSV with full name, DLSU email, position, division, committee, area and start date, shows what would change, and saves only after an admin confirms it.
+The officer list comes from the EVP for Internals. Officers and members are imported from two CSV files each year. Each import shows what would change and saves only after an admin confirms it. The columns are in the [README](README.md).
 
 ## Existing apps
 
@@ -135,7 +136,7 @@ These call the Go version today:
 
 ## Build order
 
-1. People, officer years, divisions, committees, positions, and the yearly import *(done, run from the command line)*
+1. People, officer years, divisions, committees, positions, and the yearly officer and member imports *(done, run from the command line)*
 2. Apps, keys, and the API for tools
 3. Roles and the change history
 4. Google sign-in and the admin pages
@@ -145,11 +146,11 @@ Each step comes with tests against a real database, including tests that the wro
 
 ## Not in this version
 
-Regular and honorary members, the Laguna campus, events, finance, publicity, and one shared sign-in for every tool.
+The Laguna campus, events, finance, publicity, and one shared sign-in for every tool.
 
 ## Decided
 
-- LSCS Core holds officers only for now.
+- LSCS Core holds officers and members. Apps can check whether someone is a member without getting the whole member list.
 - The officer list comes from the EVP for Internals.
 - Directory admins are the positions listed above.
 
@@ -160,4 +161,5 @@ Regular and honorary members, the Laguna campus, events, finance, publicity, and
 | Are roles per tool kept in LSCS Core, as described here? | EVP for Technology | Yes |
 | Are Committee Trainees and Junior Officers included as officers? | EVP for Internals | Yes, if they work on projects, because they need to sign in to the tools |
 | Do incoming officers get access before their year starts? | Core group | Not automatically. Give a role to the person if the turnover needs it |
+| Are last year's members still members until the new list is imported? | EVP for Internals | Not decided. For now, membership ends with the officer year, so there's a gap until recruitment |
 | Is removing someone within an hour fast enough? | EVP for Technology | Yes |
