@@ -88,7 +88,7 @@ For the web app, run `pnpm format:check`, `pnpm lint`, `pnpm type-check` and `pn
 | When | What's checked |
 |---|---|
 | Each commit | Formatting, and that no member list, PDF or `.env` file is included |
-| Each pull request | All of the commands above, on GitHub. The web app's are skipped if it didn't change |
+| Each pull request | All of the commands above, on GitHub. The web app's are skipped if it didn't change. Packages are also checked for serious security problems |
 
 [openapi.json](openapi.json) describes the API for the tools that use it. If you change a route, update it, or the tests fail:
 
