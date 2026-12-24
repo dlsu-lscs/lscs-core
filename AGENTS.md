@@ -17,6 +17,9 @@ The old Go version is live on `main` and saved under the tag `go-final`, with it
 ```
 migrations/      Database structure, and the divisions, committees and positions
 src/main.rs      Command line
+src/app.rs       The web server's settings, routes and error answers
+src/auth.rs      Google sign-in, sessions, and `Actor`, the signed-in person
+src/deputies.rs  Who can set Deputy VPs, and for whom
 src/officers.rs  The officer import
 src/members.rs   The member import
 src/sheet.rs     Reads CSV files for both imports
@@ -35,6 +38,7 @@ cargo test
 - Change the database only through a new file in `migrations/`. Never edit one that has been merged.
 - Put rules in the database where possible, such as unique, foreign key and exclusion constraints.
 - Always pass values to SQL with `bind`.
+- Every route that needs a sign-in takes an `Actor`, then checks what that person may do.
 - Work out "today" with `years::today()`, which uses Manila time.
 - Don't use `unwrap()`. Return the error, or use `expect` where failing is impossible.
 - Test with `#[sqlx::test(migrator = "MIGRATIONS")]`, including the cases that must be refused.
@@ -42,7 +46,7 @@ cargo test
 
 ## Web app
 
-Uses pnpm. Run `pnpm install`, `pnpm dev`, `pnpm lint` and `pnpm type-check` in `web/`. It still talks to the Go API until step 4 of the build order.
+Uses pnpm. Run `pnpm install`, `pnpm dev`, `pnpm lint` and `pnpm type-check` in `web/`.
 
 - **Package manager**: pnpm (required)
 - **Look**: matches lscs-tech-dashboard and lscs-docs. `src/app/globals.css` and most of `src/components/ui/` are copied from the dashboard, so make shared changes there too. Dark by default. Blue is for actions, gold for what's selected or needs attention, red for errors.
@@ -54,10 +58,10 @@ Uses pnpm. Run `pnpm install`, `pnpm dev`, `pnpm lint` and `pnpm type-check` in 
 - **Access checks** in `src/lib/access.ts` only decide what to show. The API must enforce them.
 
 ```tsx
-export function ApiKeyCount() {
+export function CommitteeCount() {
   return (
-    <Load query={useQuery(apiKeysOptions)} what="your API keys">
-      {(keys) => <p>{keys.length}</p>}
+    <Load query={useQuery(deputiesOptions)} what="deputies">
+      {(committees) => <p>{committees.length}</p>}
     </Load>
   );
 }

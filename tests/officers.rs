@@ -9,7 +9,7 @@ const HEADER: &str = "Full name,DLSU email,Position,Division,Committee,Area,Star
 const PRESIDENT: &str = "Paolo Reyes,paolo@dlsu.edu.ph,President,,,,2026-08-24\n";
 const EVP: &str = "Ella Tan,ella@dlsu.edu.ph,EVP,Technology,,,2026-08-24\n";
 const VP: &str = "Vic Santos,vic@dlsu.edu.ph,VP,TECH,Systems & Infrastructure,,2026-08-24\n";
-const DVP: &str = "Dani Cruz,dani@dlsu.edu.ph,DVP,Technology,SI,,2026-08-24\n";
+const TRAINEE: &str = "Dani Cruz,dani@dlsu.edu.ph,CT,Operations,FIN,,2026-08-24\n";
 const AVP: &str = "Dani Cruz,dani@dlsu.edu.ph,AVP,,,Backend Engineering,2026-08-24\n";
 
 fn day(text: &str) -> NaiveDate {
@@ -76,15 +76,15 @@ async fn a_preview_saves_nothing(pool: PgPool) {
 #[sqlx::test(migrator = "MIGRATIONS")]
 async fn saves_the_list_from_names_or_codes(pool: PgPool) {
     add_year(&pool).await;
-    save(&pool, &[PRESIDENT, EVP, VP, DVP, AVP], "2026-09-01").await;
+    save(&pool, &[PRESIDENT, EVP, VP, TRAINEE, AVP], "2026-09-01").await;
     assert_eq!(
         saved(&pool).await,
         [
             "paolo@dlsu.edu.ph PRES 2026-08-24 2027-07-31",
             "ella@dlsu.edu.ph EVP TECH 2026-08-24 2027-07-31",
             "vic@dlsu.edu.ph VP TECH SI 2026-08-24 2027-07-31",
-            "dani@dlsu.edu.ph DVP TECH SI 2026-08-24 2027-07-31",
             "dani@dlsu.edu.ph AVP TECH SI BACKEND 2026-08-24 2027-07-31",
+            "dani@dlsu.edu.ph CT OPS FIN 2026-08-24 2027-07-31",
         ]
     );
 }
@@ -92,31 +92,31 @@ async fn saves_the_list_from_names_or_codes(pool: PgPool) {
 #[sqlx::test(migrator = "MIGRATIONS")]
 async fn importing_the_same_list_again_changes_nothing(pool: PgPool) {
     add_year(&pool).await;
-    let list = [PRESIDENT, EVP, VP, DVP, AVP];
+    let list = [PRESIDENT, EVP, VP, TRAINEE, AVP];
     save(&pool, &list, "2026-09-01").await;
     assert!(save(&pool, &list, "2026-10-01").await.is_empty());
 }
 
 #[sqlx::test(migrator = "MIGRATIONS")]
-async fn replacing_a_deputy_keeps_the_history(pool: PgPool) {
+async fn replacing_someone_keeps_the_history(pool: PgPool) {
     add_year(&pool).await;
-    save(&pool, &[VP, DVP, AVP], "2026-09-01").await;
-    let new = "Nico Lim,nico@dlsu.edu.ph,DVP,Technology,SI,,2027-01-05\n";
+    save(&pool, &[VP, TRAINEE, AVP], "2026-09-01").await;
+    let new = "Nico Lim,nico@dlsu.edu.ph,CT,Operations,FIN,,2027-01-05\n";
     let changes = save(&pool, &[VP, new, AVP], "2027-01-05").await;
     assert_eq!(
         changes,
         [
             "New person   Nico Lim <nico@dlsu.edu.ph>",
-            "Ends today   dani@dlsu.edu.ph: DVP SI",
-            "Starts       nico@dlsu.edu.ph: DVP SI, from 2027-01-05",
+            "Ends today   dani@dlsu.edu.ph: CT FIN",
+            "Starts       nico@dlsu.edu.ph: CT FIN, from 2027-01-05",
         ]
     );
     assert_eq!(
         saved(&pool).await[1..],
         [
-            "dani@dlsu.edu.ph DVP TECH SI 2026-08-24 2027-01-04",
-            "nico@dlsu.edu.ph DVP TECH SI 2027-01-05 2027-07-31",
             "dani@dlsu.edu.ph AVP TECH SI BACKEND 2026-08-24 2027-07-31",
+            "dani@dlsu.edu.ph CT OPS FIN 2026-08-24 2027-01-04",
+            "nico@dlsu.edu.ph CT OPS FIN 2027-01-05 2027-07-31",
         ]
     );
 }
@@ -180,6 +180,7 @@ async fn reports_every_mistake_and_saves_nothing(pool: PgPool) {
             "Gab Sy,gab@dlsu.edu.ph,President,Technology,,,2026-08-24\n",
             PRESIDENT,
             "Someone Else,paolo@dlsu.edu.ph,JO,,,,2026-08-24\n",
+            "Hal Po,hal@dlsu.edu.ph,DVP,Technology,SI,,2026-08-24\n",
         ],
         "2026-09-01",
     )
@@ -201,6 +202,7 @@ async fn reports_every_mistake_and_saves_nothing(pool: PgPool) {
             "Row 9: the President has no division or committee.",
             "Row 10: this is listed twice.",
             "Row 11: this email is also listed as \"Paolo Reyes\".",
+            "Row 12: leave Deputy VPs out of this list. They're chosen in LSCS Core.",
         ]
     );
     assert!(saved(&pool).await.is_empty());
@@ -315,14 +317,14 @@ async fn start_dates_are_optional(pool: PgPool) {
         assert!(matches!(outcome, Ok(Outcome::Ready { .. })), "{outcome:?}");
     };
     let vic = "Vic Santos,vic@dlsu.edu.ph,VP,Finance\n";
-    let new = "Nico Lim,nico@dlsu.edu.ph,DVP,Finance\n";
+    let new = "Nico Lim,nico@dlsu.edu.ph,AVP,Finance\n";
     import(vic, "2026-09-01").await;
     import(&format!("{vic}{new}"), "2026-10-01").await;
     assert_eq!(
         saved(&pool).await,
         [
             "vic@dlsu.edu.ph VP OPS FIN 2026-08-01 2027-07-31",
-            "nico@dlsu.edu.ph DVP OPS FIN 2026-10-01 2027-07-31",
+            "nico@dlsu.edu.ph AVP OPS FIN 2026-10-01 2027-07-31",
         ],
         "the first list starts with the year, and later officers start that day"
     );

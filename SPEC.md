@@ -2,7 +2,7 @@
 
 LSCS Core is the one place that knows who is in LSCS, what position they hold this year, and what role that gives them in each LSCS tool.
 
-**Status:** in progress. Step 1 of the build order is done.
+**Status:** in progress. Step 1 of the build order is done, along with Google sign-in and setting Deputy VPs.
 
 The Go version stays live on `main` until the apps that use it have moved. It's also saved under the tag `go-final`.
 
@@ -56,7 +56,7 @@ Core never answers questions like "can Ana edit deliverable 12?". It would need 
 
 - Every position and role belongs to one officer year and ends with it, or earlier if the person leaves the position.
 - Someone can hold more than one position in a year.
-- Only directory admins can change positions and roles, and nobody can change their own.
+- Only directory admins can change positions and roles, and nobody can change their own. Deputy VPs are the exception: see below.
 - Every change records who made it and when.
 - An app only sees its own roles.
 
@@ -68,6 +68,18 @@ Everyone currently in one of these positions is a directory admin:
 - EVPs for Internals, Externals, Operations, and Technology
 - VPs for Design and Interface, and Systems and Infrastructure
 - DVPs for Design and Interface, and Systems and Infrastructure
+
+### Deputy VPs
+
+The President, EVPs and VPs set these in the web app, so they aren't in the officer list.
+
+- The President sets them for any committee, an EVP for their division's committees, and a VP for their own.
+- A deputy is a current AVP or trainee of the committee, and each committee has two at most.
+- Being a deputy ends when their AVP or trainee position does.
+
+The constitution also asks for the Core group's approval. LSCS Core doesn't check that.
+
+### Turnover
 
 The access comes with the position, so when a DVP is replaced, the old one loses it and the new one gets it. The first import is run from the server, because nobody is an admin yet.
 
@@ -83,7 +95,8 @@ The access comes with the position, so when a DVP is replaced, the old one loses
 | `apps`, `app_keys` | Each connected tool and its keys, stored as hashes |
 | `app_roles` | The roles each tool has |
 | `role_grants` | A role given to a position or a person for one officer year |
-| `audit_log` | Who changed what, and when |
+| `audit_log` | Who changed what, and when. Only Deputy VP changes so far |
+| `sessions` | Signed-in browsers, stored as hashes. They last 7 days |
 
 Student IDs and contact numbers aren't stored. An ID number shouldn't identify people across tools. Add a field only when a tool needs it.
 
@@ -108,6 +121,7 @@ Each tool sends its own key from its backend. Keys are random, checked in the da
 Uses the design already on `dev`.
 
 - **Everyone:** their own record and their roles.
+- **President, EVPs and VPs:** the Deputy VPs they can set.
 - **Directory admins:** people, yearly import, committees and positions, apps and keys, roles, and the change history.
 
 The officer list comes from the EVP for Internals. Officers and members are imported each year from the two tabs of the CSO organization database, exported as CSV. Each import shows what would change and saves only after an admin confirms it. The columns are in the [README](README.md).
@@ -132,14 +146,14 @@ These call the Go version today:
 ## Stack
 
 - **API:** Rust, with Axum, SQLx and PostgreSQL. A different language from the other tools is a deliberate choice by the Tech Lead.
-- **Web app:** Next.js, in `web/`. It still talks to the Go version and is connected in step 4.
+- **Web app:** Next.js, in `web/`. It talks to the new API. The profile photo and API key pages worked only with the Go version, so they were removed.
 
 ## Build order
 
 1. People, officer years, divisions, committees, positions, and the yearly officer and member imports *(done, run from the command line)*
 2. Apps, keys, and the API for tools
 3. Roles and the change history
-4. Google sign-in and the admin pages
+4. Google sign-in *(done)*, setting Deputy VPs *(done)*, and the admin pages
 5. Connect lscs-tech-dashboard, then lscs-docs
 
 Each step comes with tests against a real database, including tests that the wrong person and the wrong app are refused.

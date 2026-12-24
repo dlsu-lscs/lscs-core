@@ -1,22 +1,18 @@
 'use client';
 
-import { useId, type ComponentProps, type FormEvent, type ReactNode } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { ApiError, messageFor } from '@/lib/api';
+import { messageFor } from '@/lib/api';
 import { useAction } from '@/lib/queries';
 
 export type Values = Record<string, string>;
 
 export function FormError({ error }: { error: unknown }) {
   if (!error) return null;
-  const details = error instanceof ApiError ? error.details : [];
   return (
-    <div role="alert" className="text-sm font-medium text-destructive">
-      <p>{messageFor(error)}</p>
-      {details.length > 0 && <p>{details.join('. ')}</p>}
-    </div>
+    <p role="alert" className="text-sm font-medium text-destructive">
+      {messageFor(error)}
+    </p>
   );
 }
 
@@ -51,24 +47,5 @@ export function Form({
         </p>
       )}
     </form>
-  );
-}
-
-export function TextField({
-  label,
-  hint,
-  ...props
-}: { label: string; hint?: string } & ComponentProps<typeof Input>) {
-  const id = useId();
-  return (
-    <div className="grid content-start gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input id={id} aria-describedby={hint && `${id}-hint`} {...props} />
-      {hint && (
-        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
-          {hint}
-        </p>
-      )}
-    </div>
   );
 }

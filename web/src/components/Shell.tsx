@@ -12,9 +12,7 @@ import { meOptions } from '@/lib/queries';
 
 const SECTIONS = [
   ['/dashboard', 'Dashboard'],
-  ['/profile', 'Profile'],
-  ['/api-keys', 'API keys'],
-  ['/request-key', 'New API key'],
+  ['/deputies', 'Deputies'],
 ] as const;
 
 export function Shell({ children }: { children: ReactNode }) {

@@ -4,8 +4,8 @@ import { useTheme } from 'next-themes';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { FiHome, FiKey, FiLogOut, FiMoon, FiMoreVertical, FiSun, FiUser } from 'react-icons/fi';
-import { MemberAvatar } from '@/components/MemberAvatar';
+import { FiHome, FiLogOut, FiMoon, FiMoreVertical, FiSun, FiUsers } from 'react-icons/fi';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,27 +25,18 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { canSeeApiKeys } from '@/lib/access';
-import type { Member } from '@/lib/api';
+import { canSetDeputies } from '@/lib/access';
+import type { Me } from '@/lib/api';
+import { initials } from '@/lib/format';
 
-export function AppSidebar({ me, onSignOut }: { me: Member; onSignOut: () => void }) {
+export function AppSidebar({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
   const close = () => setOpenMobile(false);
 
   const links = [
-    { href: '/dashboard', label: 'Dashboard', icon: FiHome, paths: ['/dashboard'] },
-    { href: '/profile', label: 'Profile', icon: FiUser, paths: ['/profile'] },
-    ...(canSeeApiKeys(me)
-      ? [
-          {
-            href: '/api-keys',
-            label: 'API keys',
-            icon: FiKey,
-            paths: ['/api-keys', '/request-key'],
-          },
-        ]
-      : []),
+    { href: '/dashboard', label: 'Dashboard', icon: FiHome },
+    ...(canSetDeputies(me) ? [{ href: '/deputies', label: 'Deputies', icon: FiUsers }] : []),
   ];
   return (
     <Sidebar collapsible="icon" variant="inset">
@@ -64,7 +55,7 @@ export function AppSidebar({ me, onSignOut }: { me: Member; onSignOut: () => voi
                 />
                 <span className="grid leading-tight">
                   <span className="font-semibold">LSCS Core</span>
-                  <span className="text-xs text-muted-foreground">Members and API keys</span>
+                  <span className="text-xs text-muted-foreground">Members and officers</span>
                 </span>
               </Link>
             </SidebarMenuButton>
@@ -76,8 +67,8 @@ export function AppSidebar({ me, onSignOut }: { me: Member; onSignOut: () => voi
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu className="gap-1">
-                {links.map(({ href, label, icon: Icon, paths }) => {
-                  const current = paths.some((path) => pathname.startsWith(path));
+                {links.map(({ href, label, icon: Icon }) => {
+                  const current = pathname.startsWith(href);
                   return (
                     <SidebarMenuItem key={href}>
                       <SidebarMenuButton
@@ -112,7 +103,7 @@ export function AppSidebar({ me, onSignOut }: { me: Member; onSignOut: () => voi
   );
 }
 
-function UserMenu({ me, onSignOut }: { me: Member; onSignOut: () => void }) {
+function UserMenu({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const { isMobile } = useSidebar();
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme !== 'light';
@@ -122,11 +113,15 @@ function UserMenu({ me, onSignOut }: { me: Member; onSignOut: () => void }) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg">
-              <MemberAvatar member={me} />
+              <Avatar className="rounded-lg">
+                <AvatarFallback className="rounded-lg bg-primary text-xs font-medium text-primary-foreground">
+                  {initials(me.full_name)}
+                </AvatarFallback>
+              </Avatar>
               <span className="grid flex-1 text-left leading-tight">
                 <span className="truncate font-medium">{me.full_name}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {me.position_name || 'Member'}
+                  {me.positions[0]?.position_name ?? 'Member'}
                 </span>
               </span>
               <FiMoreVertical aria-hidden />

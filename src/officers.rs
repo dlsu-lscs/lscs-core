@@ -251,6 +251,8 @@ fn read_row(
             "there's no position called \"{}\".",
             cell("Position")
         )),
+        Some(p) if p.code == "DVP" => problems
+            .push("leave Deputy VPs out of this list. They're chosen in LSCS Core.".to_owned()),
         Some(p) => match p.belongs_to.as_str() {
             "society" if division.is_some() => {
                 problems.push(format!("the {} has no division or committee.", p.name));
@@ -388,23 +390,8 @@ async fn save_appointments(
     today: NaiveDate,
 ) -> Result<Vec<Change>> {
     let mut changes = Vec::new();
-    for old in open
-        .iter()
-        .filter(|a| rows.iter().all(|r| r.post != a.post))
-    {
-        if old.starts_on < today {
-            sqlx::query("update appointments set ends_on = $2 where id = $1")
-                .bind(old.id)
-                .bind(today - Days::new(1))
-                .execute(&mut *db)
-                .await?;
-        } else {
-            // They never held it, so there's nothing to keep.
-            sqlx::query("delete from appointments where id = $1")
-                .bind(old.id)
-                .execute(&mut *db)
-                .await?;
-        }
+    for old in open.iter().filter(|a| !is_listed(a, rows)) {
+        end_appointment(db, old.id, old.starts_on, today).await?;
         changes.push(Change::End {
             post: old.post.clone(),
         });
@@ -448,4 +435,36 @@ async fn save_appointments(
         }
     }
     Ok(changes)
+}
+
+/// Deputies aren't in the file. They stay for as long as they're an AVP or trainee of the committee.
+fn is_listed(old: &Appointment, rows: &[Row]) -> bool {
+    rows.iter().any(|row| {
+        if old.post.position == "DVP" {
+            row.post.email == old.post.email
+                && row.post.committee == old.post.committee
+                && ["AVP", "CT"].contains(&row.post.position.as_str())
+        } else {
+            row.post == old.post
+        }
+    })
+}
+
+/// Makes yesterday their last day.
+pub(crate) async fn end_appointment(
+    db: &mut PgConnection,
+    id: Uuid,
+    starts_on: NaiveDate,
+    today: NaiveDate,
+) -> Result<()> {
+    let query = if starts_on < today {
+        sqlx::query("update appointments set ends_on = $2 where id = $1")
+            .bind(id)
+            .bind(today - Days::new(1))
+    } else {
+        // They held it for less than a day, or not yet.
+        sqlx::query("delete from appointments where id = $1").bind(id)
+    };
+    query.execute(db).await?;
+    Ok(())
 }

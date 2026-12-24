@@ -1,12 +1,17 @@
 use std::fs::File;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use chrono::NaiveDate;
 use clap::{Args, Parser, Subcommand};
+use lscs_core::app::{self, App, Config, GOOGLE};
 use lscs_core::{MIGRATIONS, members, officers, years};
 use sqlx::PgPool;
+use tokio::net::TcpListener;
+use tokio::signal::unix::{SignalKind, signal};
+use url::Url;
 
 /// LSCS Core: who the members and officers are, and which position each officer holds.
 #[derive(Parser)]
@@ -31,6 +36,8 @@ enum Command {
     ImportOfficers(ImportArgs),
     /// Show how many members a list would add. It never removes anyone
     ImportMembers(ImportArgs),
+    /// Run the web server
+    Serve(ServeArgs),
 }
 
 #[derive(Args)]
@@ -42,6 +49,22 @@ struct ImportArgs {
     /// Save the changes
     #[arg(long)]
     confirm: bool,
+}
+
+#[derive(Args)]
+struct ServeArgs {
+    #[arg(long, env, default_value_t = 8080)]
+    port: u16,
+    /// Where this server is reached, such as http://localhost:8080
+    #[arg(long, env)]
+    api_url: Url,
+    /// Where the web app is reached, such as http://localhost:3000
+    #[arg(long, env)]
+    web_url: Url,
+    #[arg(long, env)]
+    google_client_id: String,
+    #[arg(long, env, hide_env_values = true)]
+    google_client_secret: String,
 }
 
 impl ImportArgs {
@@ -83,8 +106,39 @@ async fn main() -> Result<ExitCode> {
                 members::import(&pool, args.open()?, year, years::today(), args.confirm).await?;
             return Ok(report_members(outcome));
         }
+        Command::Serve(args) => serve(pool, args).await?,
     }
     Ok(ExitCode::SUCCESS)
+}
+
+async fn serve(pool: PgPool, args: ServeArgs) -> Result<()> {
+    tracing_subscriber::fmt().init();
+    let app = App {
+        pool: pool.clone(),
+        config: Arc::new(Config {
+            google_client_id: args.google_client_id,
+            google_client_secret: args.google_client_secret,
+            google_issuer: GOOGLE.to_owned(),
+            api_url: args.api_url,
+            web_url: args.web_url,
+        }),
+    };
+    let listener = TcpListener::bind(("0.0.0.0", args.port)).await?;
+    tracing::info!("Listening on port {}", args.port);
+    axum::serve(listener, app::router(app))
+        .with_graceful_shutdown(stopped())
+        .await?;
+    pool.close().await;
+    Ok(())
+}
+
+/// Waits for Ctrl+C, or for Docker to stop the server.
+async fn stopped() {
+    let mut terminate = signal(SignalKind::terminate()).expect("signals are available");
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {}
+        _ = terminate.recv() => {}
+    }
 }
 
 fn report_officers(outcome: officers::Outcome) -> ExitCode {

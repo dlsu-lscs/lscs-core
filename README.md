@@ -42,7 +42,7 @@ For any other file, use these columns:
 |---|---|
 | Full name | Or First name and Surname |
 | Email | Their `@dlsu.edu.ph` address |
-| Position | *Officers only.* President, EVP, VP, DVP, AVP, CT or JO, or the full name |
+| Position | *Officers only.* President, EVP, VP, AVP, CT or JO, or the full name. Deputy VPs are chosen in the web app instead |
 | Committee | *Officers only.* Blank for the President and EVPs |
 | Division | *Optional.* Only EVPs need it: Internals, Externals, Operations or Technology |
 | Area | *Optional.* For Technology AVPs |
@@ -52,6 +52,25 @@ For any other file, use these columns:
 - In Excel, save the file as "CSV UTF-8" so names with ñ are read correctly.
 - Other columns, such as ID numbers, are ignored and never stored.
 - This repo is public, so never commit a list. Git ignores CSV and Excel files in the main folder.
+
+## Run the web app
+
+Add the Google client ID and secret to `.env`, then run the API and the web app in two terminals:
+
+```bash
+cargo run -- serve
+cd web && pnpm install && pnpm dev
+```
+
+Open http://localhost:3000. Only this year's officers and members can sign in, so import the lists first.
+
+## Deputy VPs
+
+The President, EVPs and VPs choose deputies on the **Deputies** page, not in the officer list.
+
+- The President sets them for any committee, an EVP for their division, and a VP for their own committee.
+- A committee can have two at most, chosen from its AVPs and trainees. They keep their own position too.
+- Importing the officer list again keeps them, unless they're no longer an AVP or trainee of that committee.
 
 ## Check your changes
 

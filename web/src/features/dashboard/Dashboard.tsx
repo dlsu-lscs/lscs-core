@@ -1,15 +1,10 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import Link from 'next/link';
-import type { ReactNode } from 'react';
-import type { IconType } from 'react-icons';
-import { FiBookOpen, FiMail, FiUser } from 'react-icons/fi';
 import { Details } from '@/components/Details';
 import { Load } from '@/components/Load';
-import { PageTitle } from '@/components/Section';
-import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageTitle, Section } from '@/components/Section';
+import { formatDate } from '@/lib/format';
 import { meOptions } from '@/lib/queries';
 
 export function Dashboard() {
@@ -17,68 +12,40 @@ export function Dashboard() {
     <Load query={useQuery(meOptions)} what="your dashboard">
       {(me) => (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <PageTitle>Welcome back, {me.nickname || me.full_name}</PageTitle>
-            <Button variant="outline" asChild>
-              <Link href="/profile">Edit profile</Link>
-            </Button>
+          <div className="grid gap-1">
+            <PageTitle>Welcome back, {me.full_name}</PageTitle>
+            <p className="text-muted-foreground">{me.email}</p>
           </div>
-          <div className="grid gap-4 @3xl/main:grid-cols-3">
-            <InfoCard title="In LSCS" icon={FiUser}>
-              <Details
-                items={[
-                  ['Position', me.position_name],
-                  ['Committee', me.committee_name],
-                  ['Division', me.division_name],
-                  ['House', me.house_name],
-                ]}
-              />
-            </InfoCard>
-            <InfoCard title="Contact" icon={FiMail}>
-              <Details
-                items={[
-                  ['Email', me.email],
-                  ['Telegram', me.telegram],
-                  ['Discord', me.discord],
-                ]}
-              />
-            </InfoCard>
-            <InfoCard title="Academic" icon={FiBookOpen}>
-              <Details
-                items={[
-                  ['College', me.college],
-                  ['Program', me.program],
-                ]}
-              />
-            </InfoCard>
-          </div>
+          <Section title={me.positions.length > 1 ? 'Your positions' : 'Your position'}>
+            {me.positions.length === 0 && <p>You’re a member of LSCS this year.</p>}
+            <ul className="grid gap-4 @3xl/main:grid-cols-2">
+              {me.positions.map((held) => (
+                <li
+                  key={`${held.position} ${held.committee} ${held.area_name}`}
+                  className="@container/main grid gap-4 rounded-lg border bg-card p-4 shadow-xs"
+                >
+                  <h3 className="font-semibold">{held.position_name}</h3>
+                  <Details
+                    items={[
+                      ...(held.committee_name
+                        ? [['Committee', held.committee_name] as [string, string]]
+                        : []),
+                      ...(held.area_name ? [['Area', held.area_name] as [string, string]] : []),
+                      ...(held.division_name
+                        ? [['Division', held.division_name] as [string, string]]
+                        : []),
+                      ['Since', formatDate(held.starts_on)],
+                    ]}
+                  />
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-muted-foreground">
+              If something here is wrong, ask your head to correct it.
+            </p>
+          </Section>
         </>
       )}
     </Load>
-  );
-}
-
-function InfoCard({
-  title,
-  icon: Icon,
-  children,
-}: {
-  title: string;
-  icon: IconType;
-  children: ReactNode;
-}) {
-  return (
-    // Its own container, so the details inside stack when the card is narrow.
-    <Card className="@container/main gap-4 py-4 shadow-xs">
-      <CardHeader className="px-4">
-        <CardTitle>
-          <h2>{title}</h2>
-        </CardTitle>
-        <CardAction>
-          <Icon aria-hidden className="size-4 text-muted-foreground" />
-        </CardAction>
-      </CardHeader>
-      <CardContent className="px-4">{children}</CardContent>
-    </Card>
   );
 }

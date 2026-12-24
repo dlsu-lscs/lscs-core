@@ -14,10 +14,31 @@ unwrap_used = "deny"
 
 [dependencies]
 anyhow = "1.0.105"
-chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+axum = "0.8"
+axum-extra = { version = "0.10", features = ["cookie"] }
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde", "std"] }
 clap = { version = "4.6.10", features = ["derive", "env"] }
 csv = "1.4.0"
 dotenvy = "0.15.7"
+openidconnect = { version = "4", default-features = false, features = ["reqwest", "rustls-tls"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
 sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "macros", "migrate", "chrono", "uuid"] }
-tokio = { version = "1.55.0", features = ["macros", "rt-multi-thread"] }
-uuid = "1.30.0"
+time = { version = "0.3", default-features = false }
+tokio = { version = "1.55.0", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tower-http = { version = "0.6", features = ["cors", "timeout"] }
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"
+url = "2.5.9"
+uuid = { version = "1.30.0", features = ["serde", "v4"] }
+
+[dev-dependencies]
+base64 = "0.23.1"
+rand = "0.8"
+rsa = { version = "0.9", features = ["sha2"] }
+tower = { version = "0.5", features = ["util"] }
+
+# The sign-in tests make their own signing key, which is very slow without this.
+[profile.dev.package.num-bigint-dig]
+opt-level = 3

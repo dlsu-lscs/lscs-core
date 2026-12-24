@@ -1,57 +1,48 @@
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
-/** Details that aren’t set are empty strings. */
-export interface Member {
-  id: number;
+/** A position someone holds today. */
+export interface Held {
+  position: string;
+  position_name: string;
+  division: string | null;
+  division_name: string | null;
+  committee: string | null;
+  committee_name: string | null;
+  area_name: string | null;
+  starts_on: string;
+}
+
+export interface Me {
+  id: string;
   email: string;
   full_name: string;
-  nickname: string;
-  image_url: string;
-  committee_id: string;
-  committee_name: string;
-  division_id: string;
-  division_name: string;
-  position_id: string;
+  /** Highest first. Empty for regular members. */
+  positions: Held[];
+}
+
+export interface Officer {
+  person_id: string;
+  full_name: string;
   position_name: string;
-  house_name: string;
-  contact_number: string;
-  college: string;
-  program: string;
-  interests: string;
-  discord: string;
-  fb_link: string;
-  telegram: string;
+  starts_on: string;
 }
 
-export interface ApiKey {
-  api_key_id: number;
-  member_email: string;
-  project?: string;
-  allowed_origin?: string;
-  is_dev: boolean;
-  is_admin: boolean;
-  created_at: string;
-  expires_at?: string;
-}
-
-export interface NewApiKey {
-  email: string;
-  api_key: string;
-  expires_at?: string;
+export interface CommitteeDeputies {
+  committee: string;
+  committee_name: string;
+  deputies: Officer[];
+  candidates: Officer[];
 }
 
 interface Problem {
   error: string;
-  details?: { field: string; message: string }[];
 }
 
 export class ApiError extends Error {
   readonly status: number;
-  readonly details: string[];
   constructor(status: number, problem: Problem) {
     super(problem.error);
     this.status = status;
-    this.details = problem.details?.map((d) => d.message) ?? [];
   }
 }
 
