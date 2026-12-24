@@ -16,8 +16,8 @@ This is a **monorepo** with two main components:
 - **Framework**: Next.js 14+ (App Router)
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS
-- **UI Components**: shadcn/ui, MagicUI
-- **State**: TanStack Query + Zustand
+- **UI Components**: shadcn/ui, with the same theme and layout as lscs-tech-dashboard and lscs-docs
+- **State**: TanStack Query, and React state for everything else
 
 **See `PLAN.md`** for project roadmap, phases, and current status.
 
@@ -44,7 +44,8 @@ lscs-core-api/
     ├── src/
     │   ├── app/              # Next.js App Router pages
     │   ├── components/       # React components
-    │   ├── lib/              # Utilities, API client
+    │   ├── features/         # Code that belongs to one feature
+    │   ├── lib/              # API client, queries, helpers
     │   └── hooks/            # React hooks
     ├── public/               # Static assets
     └── ...config files
@@ -143,58 +144,22 @@ func (h *Handler) GetMemberInfo(c echo.Context) error {
 
 ## Frontend Code Style Guidelines
 
-### Project Setup
-
-- **Package Manager**: pnpm (required)
-- **UI Components**: shadcn/ui (install via CLI)
-- **Animations**: MagicUI
-- **State Management**: TanStack Query (server), Zustand (client)
-
-### Component Pattern
-
-```tsx
-// src/components/ui/button.tsx pattern
-import { Button } from "@/components/ui/button"
-
-// src/app/page.tsx pattern
-import { Button } from "@/components/ui/button"
-
-export default function Page() {
-  return <Button>Click me</Button>
-}
-```
-
-### API Client Pattern
+- **Package manager**: pnpm (required)
+- **Look**: matches lscs-tech-dashboard and lscs-docs. `src/app/globals.css` and most of `src/components/ui/` are copied from the dashboard, so make shared changes there too. Dark by default. Blue is for actions, gold for what's selected or needs attention, red for errors.
+- **Icons**: `react-icons/fi`
+- **Class names**: `cn` from the `cn` package
+- **Pages**: `src/app/(app)/` holds the signed-in pages. `Shell` loads the member and sends signed-out people to `/login`. Keep `page.tsx` a server component that renders a component from `src/features/`.
+- **Loading data**: put query options in `src/lib/queries.ts` and render them with `<Load>`, which handles the loading and error states. Each page handles its own empty state.
+- **Changing data**: use `<Form>` or `useAction`, and show a message when it fails.
+- **Access checks** in `src/lib/access.ts` only decide what to show. The API must enforce them.
 
 ```tsx
-// src/lib/api.ts
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080"
-
-export async function fetchAPI<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${endpoint}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...options?.headers,
-    },
-    ...options,
-  })
-  if (!res.ok) throw new Error("API request failed")
-  return res.json()
-}
-```
-
-### React Query Pattern
-
-```tsx
-// src/hooks/use-member.ts
-import { useQuery } from "@tanstack/react-query"
-import { fetchAPI } from "@/lib/api"
-
-export function useMember(id: number) {
-  return useQuery({
-    queryKey: ["member", id],
-    queryFn: () => fetchAPI(`/member/${id}`),
-  })
+export function ApiKeyCount() {
+  return (
+    <Load query={useQuery(apiKeysOptions)} what="your API keys">
+      {(keys) => <p>{keys.length}</p>}
+    </Load>
+  );
 }
 ```
 
