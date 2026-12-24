@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/labstack/echo/v4"
 	"github.com/rs/zerolog/log"
 
+	"github.com/dlsu-lscs/lscs-core-api/internal/auth"
 	"github.com/dlsu-lscs/lscs-core-api/internal/helpers"
 	"github.com/dlsu-lscs/lscs-core-api/internal/repository"
 )
@@ -330,58 +332,15 @@ func (h *Handler) UpdateMeHandler(c echo.Context) error {
 		return err
 	}
 
-	// prepare update values
-	nickname := sql.NullString{Valid: false}
-	if req.Nickname != nil {
-		nickname.String = *req.Nickname
-		nickname.Valid = true
-	}
-
-	telegram := sql.NullString{Valid: false}
-	if req.Telegram != nil {
-		telegram.String = *req.Telegram
-		telegram.Valid = true
-	}
-
-	discord := sql.NullString{Valid: false}
-	if req.Discord != nil {
-		discord.String = *req.Discord
-		discord.Valid = true
-	}
-
-	interests := sql.NullString{Valid: false}
-	if req.Interests != nil {
-		interests.String = *req.Interests
-		interests.Valid = true
-	}
-
-	contactNumber := sql.NullString{Valid: false}
-	if req.ContactNumber != nil {
-		contactNumber.String = *req.ContactNumber
-		contactNumber.Valid = true
-	}
-
-	fbLink := sql.NullString{Valid: false}
-	if req.FbLink != nil {
-		fbLink.String = *req.FbLink
-		fbLink.Valid = true
-	}
-
-	imageURL := sql.NullString{Valid: false}
-	if req.ImageURL != nil {
-		imageURL.String = *req.ImageURL
-		imageURL.Valid = true
-	}
-
 	// execute update
 	err = q.UpdateMemberSelf(ctx, repository.UpdateMemberSelfParams{
-		Nickname:      nickname,
-		Telegram:      telegram,
-		Discord:       discord,
-		Interests:     interests,
-		ContactNumber: contactNumber,
-		FbLink:        fbLink,
-		ImageUrl:      imageURL,
+		Nickname:      toNullString(req.Nickname),
+		Telegram:      toNullString(req.Telegram),
+		Discord:       toNullString(req.Discord),
+		Interests:     toNullString(req.Interests),
+		ContactNumber: toNullString(req.ContactNumber),
+		FbLink:        toNullString(req.FbLink),
+		ImageUrl:      toNullString(req.ImageURL),
 		ID:            memberID,
 	})
 	if err != nil {
@@ -490,114 +449,40 @@ func (h *Handler) UpdateMemberByIDHandler(c echo.Context) error {
 		return err
 	}
 
-	// prepare update values (only set non-nil fields)
-	// FullName and Email are required strings, use existing value if not provided
-	fullName := ""
-	if req.FullName != nil {
-		fullName = *req.FullName
-	} else {
-		// fetch existing full name
-		existing, _ := q.GetMemberInfoById(ctx, int32(targetID))
-		fullName = existing.FullName
+	// only accept fields this actor may edit on this member
+	editable := h.rbacService.GetEditableFields(ctx, actorID, int32(targetID))
+	var denied []auth.EditableField
+	for _, field := range req.providedFields() {
+		if !slices.Contains(editable, field) {
+			denied = append(denied, field)
+		}
+	}
+	if len(denied) > 0 {
+		log.Warn().Int32("actor_id", actorID).Int64("target_id", targetID).Interface("fields", denied).Msg("edit member fields denied")
+		return c.JSON(http.StatusForbidden, map[string]any{"error": "Cannot edit these fields", "fields": denied})
 	}
 
-	email := ""
-	if req.Email != nil {
-		email = *req.Email
-	} else {
-		// fetch existing email
-		existing, _ := q.GetMemberInfoById(ctx, int32(targetID))
-		email = existing.Email
-	}
-
-	nickname := sql.NullString{Valid: false}
-	if req.Nickname != nil {
-		nickname.String = *req.Nickname
-		nickname.Valid = true
-	}
-
-	positionID := sql.NullString{Valid: false}
-	if req.PositionID != nil {
-		positionID.String = *req.PositionID
-		positionID.Valid = true
-	}
-
-	committeeID := sql.NullString{Valid: false}
-	if req.CommitteeID != nil {
-		committeeID.String = *req.CommitteeID
-		committeeID.Valid = true
-	}
-
-	college := sql.NullString{Valid: false}
-	if req.College != nil {
-		college.String = *req.College
-		college.Valid = true
-	}
-
-	program := sql.NullString{Valid: false}
-	if req.Program != nil {
-		program.String = *req.Program
-		program.Valid = true
-	}
-
-	houseID := sql.NullInt32{Valid: false}
-	if req.HouseID != nil {
-		houseID.Int32 = int32(*req.HouseID)
-		houseID.Valid = true
-	}
-
-	telegram := sql.NullString{Valid: false}
-	if req.Telegram != nil {
-		telegram.String = *req.Telegram
-		telegram.Valid = true
-	}
-
-	discord := sql.NullString{Valid: false}
-	if req.Discord != nil {
-		discord.String = *req.Discord
-		discord.Valid = true
-	}
-
-	interests := sql.NullString{Valid: false}
-	if req.Interests != nil {
-		interests.String = *req.Interests
-		interests.Valid = true
-	}
-
-	contactNumber := sql.NullString{Valid: false}
-	if req.ContactNumber != nil {
-		contactNumber.String = *req.ContactNumber
-		contactNumber.Valid = true
-	}
-
-	fbLink := sql.NullString{Valid: false}
-	if req.FbLink != nil {
-		fbLink.String = *req.FbLink
-		fbLink.Valid = true
-	}
-
-	imageURL := sql.NullString{Valid: false}
-	if req.ImageURL != nil {
-		imageURL.String = *req.ImageURL
-		imageURL.Valid = true
+	if !h.rbacService.CanAssignPlacement(ctx, actorID, req.PositionID, req.CommitteeID) {
+		log.Warn().Int32("actor_id", actorID).Int64("target_id", targetID).Msg("assign position or committee denied")
+		return c.JSON(http.StatusForbidden, map[string]string{"error": "Cannot assign this position or committee"})
 	}
 
 	// execute update
 	err = q.UpdateMemberById(ctx, repository.UpdateMemberByIdParams{
-		FullName:      fullName,
-		Nickname:      nickname,
-		Email:         email,
-		PositionID:    positionID,
-		CommitteeID:   committeeID,
-		College:       college,
-		Program:       program,
-		HouseID:       houseID,
-		Telegram:      telegram,
-		Discord:       discord,
-		Interests:     interests,
-		ContactNumber: contactNumber,
-		FbLink:        fbLink,
-		ImageUrl:      imageURL,
+		FullName:      toNullString(req.FullName),
+		Nickname:      toNullString(req.Nickname),
+		Email:         toNullString(req.Email),
+		PositionID:    toNullString(req.PositionID),
+		CommitteeID:   toNullString(req.CommitteeID),
+		College:       toNullString(req.College),
+		Program:       toNullString(req.Program),
+		HouseID:       toNullInt32(req.HouseID),
+		Telegram:      toNullString(req.Telegram),
+		Discord:       toNullString(req.Discord),
+		Interests:     toNullString(req.Interests),
+		ContactNumber: toNullString(req.ContactNumber),
+		FbLink:        toNullString(req.FbLink),
+		ImageUrl:      toNullString(req.ImageURL),
 		ID:            int32(targetID),
 	})
 	if err != nil {

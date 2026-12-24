@@ -67,7 +67,7 @@ func NewServer(cfg *config.Config) *http.Server {
 		uploadHandler:    uploadHandler,
 		authHandler:      auth.NewHandler(auth.NewService(cfg.JWTSecret, cfg), dbService, rbacService),
 		oauthHandler:     auth.NewOAuthHandler(cfg, sessionService, dbService),
-		memberHandler:    member.NewHandler(dbService, s3Service),
+		memberHandler:    member.NewHandler(dbService, s3Service, rbacService),
 		committeeHandler: committee.NewHandler(dbService),
 	}
 

@@ -363,27 +363,27 @@ func (q *Queries) ListMembers(ctx context.Context, arg ListMembersParams) ([]Lis
 
 const updateMemberById = `-- name: UpdateMemberById :exec
 UPDATE members SET
-    full_name = ?,
-    nickname = ?,
-    email = ?,
-    position_id = ?,
-    committee_id = ?,
-    college = ?,
-    program = ?,
-    house_id = ?,
-    telegram = ?,
-    discord = ?,
-    interests = ?,
-    contact_number = ?,
-    fb_link = ?,
-    image_url = ?
+    full_name = COALESCE(?, full_name),
+    nickname = COALESCE(?, nickname),
+    email = COALESCE(?, email),
+    position_id = COALESCE(?, position_id),
+    committee_id = COALESCE(?, committee_id),
+    college = COALESCE(?, college),
+    program = COALESCE(?, program),
+    house_id = COALESCE(?, house_id),
+    telegram = COALESCE(?, telegram),
+    discord = COALESCE(?, discord),
+    interests = COALESCE(?, interests),
+    contact_number = COALESCE(?, contact_number),
+    fb_link = COALESCE(?, fb_link),
+    image_url = COALESCE(?, image_url)
 WHERE id = ?
 `
 
 type UpdateMemberByIdParams struct {
-	FullName      string
+	FullName      sql.NullString
 	Nickname      sql.NullString
-	Email         string
+	Email         sql.NullString
 	PositionID    sql.NullString
 	CommitteeID   sql.NullString
 	College       sql.NullString
@@ -398,6 +398,7 @@ type UpdateMemberByIdParams struct {
 	ID            int32
 }
 
+// NULL params mean "not provided" and keep the stored value
 func (q *Queries) UpdateMemberById(ctx context.Context, arg UpdateMemberByIdParams) error {
 	_, err := q.db.ExecContext(ctx, updateMemberById,
 		arg.FullName,
@@ -421,13 +422,13 @@ func (q *Queries) UpdateMemberById(ctx context.Context, arg UpdateMemberByIdPara
 
 const updateMemberSelf = `-- name: UpdateMemberSelf :exec
 UPDATE members SET
-    nickname = ?,
-    telegram = ?,
-    discord = ?,
-    interests = ?,
-    contact_number = ?,
-    fb_link = ?,
-    image_url = ?
+    nickname = COALESCE(?, nickname),
+    telegram = COALESCE(?, telegram),
+    discord = COALESCE(?, discord),
+    interests = COALESCE(?, interests),
+    contact_number = COALESCE(?, contact_number),
+    fb_link = COALESCE(?, fb_link),
+    image_url = COALESCE(?, image_url)
 WHERE id = ?
 `
 
@@ -442,6 +443,7 @@ type UpdateMemberSelfParams struct {
 	ID            int32
 }
 
+// NULL params mean "not provided" and keep the stored value
 func (q *Queries) UpdateMemberSelf(ctx context.Context, arg UpdateMemberSelfParams) error {
 	_, err := q.db.ExecContext(ctx, updateMemberSelf,
 		arg.Nickname,

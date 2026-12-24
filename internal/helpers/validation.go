@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -8,6 +9,11 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/labstack/echo/v4"
 )
+
+// ErrResponseSent tells a handler to stop because the error response has already
+// been written. Echo's error handler ignores errors on committed responses, so
+// handlers can return it as is.
+var ErrResponseSent = errors.New("error response already sent")
 
 var (
 	validate *validator.Validate
@@ -68,16 +74,23 @@ func ValidateStruct(s interface{}) *ValidationErrorResponse {
 }
 
 // BindAndValidate binds the request body to the given struct and validates it.
-// returns an error response to send to the client if binding or validation fails.
+// if either fails, it writes a 400 response and returns a non-nil error, so the
+// caller must return without doing any further work.
 func BindAndValidate(c echo.Context, s interface{}) error {
 	if err := c.Bind(s); err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{
+		if err := c.JSON(http.StatusBadRequest, map[string]string{
 			"error": "Invalid request format",
-		})
+		}); err != nil {
+			return err
+		}
+		return ErrResponseSent
 	}
 
 	if validationErr := ValidateStruct(s); validationErr != nil {
-		return c.JSON(http.StatusBadRequest, validationErr)
+		if err := c.JSON(http.StatusBadRequest, validationErr); err != nil {
+			return err
+		}
+		return ErrResponseSent
 	}
 
 	return nil
