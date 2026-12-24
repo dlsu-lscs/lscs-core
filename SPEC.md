@@ -77,8 +77,6 @@ The President, EVPs and VPs set these in the web app, so they aren't in the offi
 - A deputy is a current AVP or trainee of the committee, and each committee has two at most.
 - Being a deputy ends when their AVP or trainee position does.
 
-The constitution also asks for the Core group's approval. LSCS Core doesn't check that.
-
 ### Turnover
 
 The access comes with the position, so when a DVP is replaced, the old one loses it and the new one gets it. The first import is run from the server, because nobody is an admin yet.
@@ -168,6 +166,7 @@ The Laguna campus, events, finance, publicity, and one shared sign-in for every 
 - The officer list comes from the EVP for Internals.
 - Directory admins are the positions listed above.
 - An officer year runs from September 1 to August 31.
+- Setting a Deputy VP takes effect right away, with no approval step for the Core group.
 
 ## To decide
 
