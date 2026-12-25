@@ -139,7 +139,7 @@ These call the Go version today:
 - **Requests and field names stay the same,** including the `position` filter.
 - **Existing codes are kept.** `PUBS` is Publicity and Creatives. The new Technology committees are `DI` and `SI`, which lscs-cms already accepts.
 - **The President and EVPs are returned with the committee `CORE`,** because the website and lscs-cms expect it.
-- **Photo, Discord and Telegram are optional fields,** added before the website moves and returned only to apps that need them.
+- **Photos, Discord and Telegram aren't in LSCS Core.** They're website content, so they belong in lscs-cms. The website matches them to officers by email, and needs this before it moves.
 
 ## Stack
 
@@ -167,6 +167,7 @@ The Laguna campus, events, finance, publicity, and one shared sign-in for every 
 - Directory admins are the positions listed above.
 - An officer year runs from September 1 to August 31.
 - Setting a Deputy VP takes effect right away, with no approval step for the Core group.
+- LSCS Core stores no photos or files, so it needs no object storage.
 
 ## To decide
 
