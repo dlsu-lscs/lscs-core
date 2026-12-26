@@ -1,11 +1,13 @@
 //! Google sign-in, sessions, and who is asking.
 
+use std::collections::HashMap;
+
 use anyhow::{Context, Result};
-use axum::Json;
 use axum::extract::{FromRequestParts, Query, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Redirect;
+use axum::{Extension, Json};
 use axum_extra::extract::CookieJar;
 use axum_extra::extract::cookie::{Cookie, SameSite};
 use chrono::{DateTime, Days, NaiveDate, Utc};
@@ -28,6 +30,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::app::{App, Config, ErrorAnswer, Problem};
+use crate::logs::Note;
 use crate::years::today;
 
 pub const SESSION: &str = "lscs_core_session";
@@ -70,15 +73,24 @@ impl Actor {
             })
     }
 
+    /// Refuses anyone else, such as "Only ... can import lists."
+    pub fn require_admin(&self, what: &str) -> Result<(), Problem> {
+        if self.is_directory_admin() {
+            return Ok(());
+        }
+        Err(Problem::new(
+            StatusCode::FORBIDDEN,
+            format!(
+                "Only the President, EVPs, and the Technology VPs and their deputies can {what}."
+            ),
+        ))
+    }
+
     /// Nothing if they aren't a member or officer today.
     pub async fn load(pool: &PgPool, id: Uuid, today: NaiveDate) -> Result<Option<Self>> {
         let person: Option<(String, String)> = sqlx::query_as(
-            "select email, full_name from people p where id = $1 and (
-                exists (select 1 from appointments a
-                        where a.person_id = p.id and $2 between a.starts_on and a.ends_on)
-                or exists (select 1 from memberships m
-                           join officer_years y on y.id = m.officer_year_id
-                           where m.person_id = p.id and $2 between y.starts_on and y.ends_on))",
+            "select email, full_name from people
+             where id = $1 and id in (select person_id from people_on($2))",
         )
         .bind(id)
         .bind(today)
@@ -87,30 +99,50 @@ impl Actor {
         let Some((email, full_name)) = person else {
             return Ok(None);
         };
-        let positions = sqlx::query_as(
-            "select a.position_code as position, p.name as position_name,
-                    a.division_code as division, d.name as division_name,
-                    a.committee_code as committee, c.name as committee_name,
-                    r.name as area_name, a.starts_on
-             from appointments a
-             join positions p on p.code = a.position_code
-             left join divisions d on d.code = a.division_code
-             left join committees c on c.code = a.committee_code
-             left join areas r on r.code = a.area_code
-             where a.person_id = $1 and $2 between a.starts_on and a.ends_on
-             order by p.rank",
-        )
-        .bind(id)
-        .bind(today)
-        .fetch_all(pool)
-        .await?;
+        let positions = held(pool, &[id], today).await?.remove(&id);
         Ok(Some(Self {
             id,
             email,
             full_name,
-            positions,
+            positions: positions.unwrap_or_default(),
         }))
     }
+}
+
+/// The positions that each person holds on a day, highest first.
+pub async fn held(
+    pool: &PgPool,
+    people: &[Uuid],
+    day: NaiveDate,
+) -> Result<HashMap<Uuid, Vec<Held>>> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        person_id: Uuid,
+        #[sqlx(flatten)]
+        held: Held,
+    }
+    let rows: Vec<Row> = sqlx::query_as(
+        "select a.person_id, a.position_code as position, p.name as position_name,
+                a.division_code as division, d.name as division_name,
+                a.committee_code as committee, c.name as committee_name,
+                r.name as area_name, a.starts_on
+         from appointments a
+         join positions p on p.code = a.position_code
+         left join divisions d on d.code = a.division_code
+         left join committees c on c.code = a.committee_code
+         left join areas r on r.code = a.area_code
+         where a.person_id = any($1) and $2 between a.starts_on and a.ends_on
+         order by p.rank, a.division_code, a.committee_code, a.area_code",
+    )
+    .bind(people)
+    .bind(day)
+    .fetch_all(pool)
+    .await?;
+    let mut held: HashMap<Uuid, Vec<Held>> = HashMap::new();
+    for row in rows {
+        held.entry(row.person_id).or_default().push(row.held);
+    }
+    Ok(held)
 }
 
 impl FromRequestParts<App> for Actor {
@@ -284,6 +316,7 @@ pub struct Callback {
 pub async fn callback(
     State(app): State<App>,
     Query(query): Query<Callback>,
+    Extension(note): Extension<Note>,
     jar: CookieJar,
 ) -> (CookieJar, Redirect) {
     let attempt = jar.get(SIGNING_IN).map(|c| c.value().to_owned());
@@ -292,8 +325,15 @@ pub async fn callback(
 
     let person = match check(&app, query, attempt).await {
         Ok(person) => person,
-        Err(SignInError::Refused(reason)) => return (jar, back_to_sign_in(&app.config, reason)),
+        Err(SignInError::Refused(code, reason)) => {
+            note.set("Sign-in", Some(reason));
+            return (jar, back_to_sign_in(&app.config, code));
+        }
         Err(SignInError::Failed(error)) => {
+            note.set(
+                "Sign-in",
+                Some("Something went wrong with Google or LSCS Core"),
+            );
             tracing::error!("Sign-in failed: {error:#}");
             return (jar, back_to_sign_in(&app.config, "failed"));
         }
@@ -312,8 +352,8 @@ pub async fn callback(
 }
 
 enum SignInError {
-    /// The reason code that the web app explains.
-    Refused(&'static str),
+    /// The reason code that the web app explains, and the reason for the log.
+    Refused(&'static str, &'static str),
     Failed(anyhow::Error),
 }
 impl<E: Into<anyhow::Error>> From<E> for SignInError {
@@ -329,14 +369,20 @@ async fn check(app: &App, query: Callback, attempt: Option<String>) -> Result<Uu
     let (Some(state), Some(nonce), Some(verifier)) =
         (attempt.next(), attempt.next(), attempt.next())
     else {
-        return Err(SignInError::Refused("failed"));
+        return Err(SignInError::Refused(
+            "failed",
+            "It took too long, or was started in another browser",
+        ));
     };
     // Without this, someone could finish their own sign-in in another person's browser.
     if query.state.as_deref() != Some(state) {
-        return Err(SignInError::Refused("failed"));
+        return Err(SignInError::Refused(
+            "failed",
+            "It took too long, or was started in another browser",
+        ));
     }
     let Some(code) = query.code else {
-        return Err(SignInError::Refused("oauth_denied"));
+        return Err(SignInError::Refused("oauth_denied", "Cancelled at Google"));
     };
 
     let (client, http) = google(&app.config).await?;
@@ -351,7 +397,7 @@ async fn check(app: &App, query: Callback, attempt: Option<String>) -> Result<Uu
 
     let is_dlsu = claims.additional_claims().hd.as_deref() == Some("dlsu.edu.ph");
     let (Some(email), Some(true), true) = (claims.email(), claims.email_verified(), is_dlsu) else {
-        return Err(SignInError::Refused("not_member"));
+        return Err(SignInError::Refused("not_member", "Not a DLSU account"));
     };
     let person: Option<Uuid> = sqlx::query_scalar("select id from people where email = lower($1)")
         .bind(email.as_str())
@@ -359,7 +405,10 @@ async fn check(app: &App, query: Callback, attempt: Option<String>) -> Result<Uu
         .await?;
     match person {
         Some(id) if Actor::load(&app.pool, id, today()).await?.is_some() => Ok(id),
-        _ => Err(SignInError::Refused("not_member")),
+        _ => Err(SignInError::Refused(
+            "not_member",
+            "Not a current member or officer",
+        )),
     }
 }
 
@@ -379,7 +428,8 @@ pub async fn start_session(pool: &PgPool, person: Uuid) -> Result<String> {
     Ok(token)
 }
 
-fn hash(token: &str) -> Vec<u8> {
+/// How sessions and app keys are stored. They're long and random, so they need no slower hash.
+pub fn hash(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 

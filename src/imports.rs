@@ -65,16 +65,6 @@ pub struct ImportChange {
     detail: String,
 }
 
-fn require_admin(actor: &Actor) -> Result<(), Problem> {
-    if actor.is_directory_admin() {
-        return Ok(());
-    }
-    Err(Problem::new(
-        StatusCode::FORBIDDEN,
-        "Only the President, EVPs, and the Technology VPs and their deputies can import lists.",
-    ))
-}
-
 /// This officer year and the next one, by the calendar year they start in.
 fn choices(today: NaiveDate) -> [i32; 2] {
     let this_year = today.year() - i32::from(today.month() < years::FIRST_MONTH);
@@ -95,7 +85,7 @@ fn choices(today: NaiveDate) -> [i32; 2] {
     ),
 )]
 pub async fn list(State(app): State<App>, actor: Actor) -> Result<Json<Vec<YearChoice>>, Problem> {
-    require_admin(&actor)?;
+    actor.require_admin("import lists")?;
     let years = sqlx::query_as(
         "select first_year, coalesce(y.name, 'AY ' || first_year || '-' || first_year + 1) as name,
                 (select count(distinct person_id) from appointments a
@@ -140,7 +130,7 @@ pub async fn import(
     Query(options): Query<Options>,
     file: Result<Bytes, BytesRejection>,
 ) -> Result<Json<ImportResult>, Problem> {
-    require_admin(&actor)?;
+    actor.require_admin("import lists")?;
     let file = file.map_err(|rejection| match rejection.status() {
         StatusCode::PAYLOAD_TOO_LARGE => Problem::new(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -204,11 +194,15 @@ async fn run(
     }
     if !result.changes.is_empty() || result.new_members > 0 {
         sqlx::query(
-            "insert into audit_log (actor_id, action, officer_year_id) values ($1, $2, $3)",
+            "insert into audit_log (actor_id, action, officer_year_id, detail) values ($1, $2, $3, $4)",
         )
         .bind(actor.id)
         .bind(action)
         .bind(year.id)
+        .bind(match list {
+            List::Officers => format!("{} changes", result.changes.len()),
+            List::Members => format!("{} new members", result.new_members),
+        })
         .execute(&mut *tx)
         .await?;
     }

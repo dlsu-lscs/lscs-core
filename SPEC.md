@@ -54,9 +54,12 @@ Core never answers questions like "can Ana edit deliverable 12?". It would need 
 
 **Rules**
 
-- Every position and role belongs to one officer year and ends with it, or earlier if the person leaves the position.
+- Positions, and roles given to a person, end with the officer year at the latest. Both end earlier if the person leaves.
+- Rules about positions stay until someone removes them, so they cover each new year's officers too.
+- Giving a role to a person needs a reason, and can have an earlier end date.
 - Someone can hold more than one position in a year.
 - Only directory admins can change positions and roles, and nobody can change their own. Deputy VPs are the exception: see below.
+- A rule can cover the admin who makes it, because it's about a position and not a person. It's recorded like every other change.
 - Every change records who made it and when.
 - An app only sees its own roles.
 
@@ -92,8 +95,10 @@ The access comes with the position, so when a DVP is replaced, the old one loses
 | `appointments` | Person + position + officer year, with start and end dates, and a division, committee or area if the position has one |
 | `apps`, `app_keys` | Each connected tool and its keys, stored as hashes |
 | `app_roles` | The roles each tool has |
-| `role_grants` | A role given to a position or a person for one officer year |
-| `audit_log` | Who changed what, and when. Deputy VP changes and imports made in the app so far |
+| `role_rules` | A role that comes with a position, anywhere or in one division or committee |
+| `role_grants` | A role given to one person, with a reason and dates |
+| `audit_log` | Who changed what, and when. Deputy VPs, single officers, imports made in the app, and everything about apps and roles |
+| `request_log` | What tools asked for, and what was refused or failed. Kept for 30 days, without names, emails or keys |
 | `sessions` | Signed-in browsers, stored as hashes. They last 7 days |
 
 Student IDs and contact numbers aren't stored. An ID number shouldn't identify people across tools. Add a field only when a tool needs it.
@@ -104,8 +109,8 @@ Each tool sends its own key from its backend. Keys are random, checked in the da
 
 | Request | Returns |
 |---|---|
-| `GET /members`, filtered by `division`, `committee` or `position` | Current officers, their positions, and their roles in the calling tool |
-| `POST /member` with an email | The same for one person, or "not found" if they aren't a member this year. Regular members have the position `MEM`. The email is in the body to keep it out of access logs |
+| `GET /members`, filtered by `division`, `committee` or `position` | Current officers and anyone else with a role in the calling tool, with their positions and those roles |
+| `POST /member` with an email | The same for one person, or "not found" if they aren't a member this year. Regular members have the position `MEM`, and are found only if the tool is allowed to check them or gave them a role. The email is in the body to keep it out of access logs |
 | `GET /committees` | Committees and their codes |
 
 `GET /members` and `GET /committees` keep the fields both tools already read: `full_name`, `email`, `position_id`, `committee_id`, `committee_name`. `positions` and `roles` are added. `id` becomes a random ID instead of the student ID. For someone with several positions, `position_id` and `committee_id` hold the highest one.
@@ -120,9 +125,9 @@ Uses the design already on `dev`.
 
 - **Everyone:** their own record and their roles.
 - **President, EVPs and VPs:** the Deputy VPs they can set.
-- **Directory admins:** people, yearly import, committees and positions, apps and keys, roles, and the change history.
+- **Directory admins:** people, yearly import, committees and positions, apps and keys, roles, the change history, and the logs.
 
-The officer list comes from the EVP for Internals. Officers and members are imported each year from the two tabs of the CSO organization database, exported as CSV. Each import shows what would change and saves only after an admin confirms it. The columns are in the [README](README.md).
+The officer list comes from the EVP for Internals. Officers and members are imported each year from the two tabs of the CSO organization database, exported as CSV. Each import shows what would change and saves only after an admin confirms it. During the year, admins can also change one officer at a time. Changes to rules and officers can be previewed, to see who would gain or lose a role. The columns are in the [README](README.md).
 
 ## Existing apps
 
@@ -149,10 +154,10 @@ These call the Go version today:
 ## Build order
 
 1. People, officer years, divisions, committees, positions, and the yearly officer and member imports *(done, in the app or from the command line)*
-2. Apps, keys, and the API for tools
-3. Roles and the change history
+2. Apps, keys, and the API for tools *(done, without admin pages)*
+3. Roles and the change history *(done, without admin pages)*
 4. Google sign-in *(done)*, setting Deputy VPs *(done)*, and the admin pages
-5. Connect lscs-tech-dashboard, then lscs-docs
+5. Connect other tools, once the API is settled
 
 Each step comes with tests against a real database, including tests that the wrong person and the wrong app are refused.
 
@@ -162,6 +167,7 @@ The Laguna campus, events, finance, publicity, and one shared sign-in for every 
 
 ## Decided
 
+- LSCS Core is the source of truth for who has which role in each tool. Each tool decides what its roles can do.
 - LSCS Core holds officers and members. Apps can check whether someone is a member without getting the whole member list.
 - The officer list comes from the EVP for Internals.
 - Directory admins are the positions listed above.
@@ -173,7 +179,6 @@ The Laguna campus, events, finance, publicity, and one shared sign-in for every 
 
 | Question | Who | Suggested answer |
 |---|---|---|
-| Are roles per tool kept in LSCS Core, as described here? | EVP for Technology | Yes |
 | Are Committee Trainees and Junior Officers included as officers? | EVP for Internals | Yes, if they work on projects, because they need to sign in to the tools |
 | Do incoming officers get access before their year starts? | Core group | Not automatically. Give a role to the person if the turnover needs it |
 | Are last year's members still members until the new list is imported? | EVP for Internals | Not decided. For now, membership ends with the officer year, so there's a gap until recruitment |

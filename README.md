@@ -47,6 +47,8 @@ cargo run -- import-members members.csv --confirm            # the same, for mem
 
 Officers count as members, so they don't have to be in both lists.
 
+A directory admin can also change one officer at a time, for now only with the `/positions` requests in [openapi.json](openapi.json). **Update your officer list too,** or the next import will undo the change.
+
 **The Officers and Members tabs of the CSO organization database work as they are.** Export each tab as a CSV. You don't need the main page.
 
 For any other file, use these columns:
@@ -84,6 +86,26 @@ The President, EVPs and VPs choose deputies on the **Deputies** page, not in the
 - The President sets them for any committee, an EVP for their division, and a VP for their own committee.
 - A committee can have two at most, chosen from its AVPs and trainees. They keep their own position too.
 - Importing the officer list again keeps them, unless they're no longer an AVP or trainee of that committee.
+
+## Ask from another tool
+
+A directory admin adds the tool and makes its key. There's no page for this yet, so use the `/apps` requests in [openapi.json](openapi.json). Send the key only from the tool's server, never from a browser:
+
+```bash
+curl https://<API address>/member -H "Authorization: Bearer $CORE_API_KEY" \
+  -H 'Content-Type: application/json' -d '{"email": "ana_lee@dlsu.edu.ph"}'
+```
+
+The answer has the person's positions, and `roles`: the ones they have in that tool. The tool decides what each role can do.
+
+## See what happened
+
+Directory admins can use these, for now without a page:
+
+- `GET /history`: who changed what.
+- `GET /logs`: what each tool asked for in the last 30 days, and which keys and sign-ins were refused. Add `?problems=true` for only those.
+
+The server's own log has a line for every request. Neither one has names, emails or keys.
 
 ## Check your changes
 

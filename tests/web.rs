@@ -1,16 +1,18 @@
 //! Sign-in and the web routes, with a stand-in for Google. Everyone here is made up.
 
+mod common;
+
 use std::sync::{Arc, LazyLock, Mutex};
 
-use axum::body::{Body, to_bytes};
-use axum::http::{HeaderMap, Request, StatusCode, header};
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD as BASE64;
-use chrono::{Datelike, Days, NaiveDate, Utc};
-use lscs_core::app::{self, App, Config};
-use lscs_core::{MIGRATIONS, auth, members, officers, years};
+use chrono::{Datelike, Days, Utc};
+use lscs_core::app;
+use lscs_core::{MIGRATIONS, years};
 use rsa::pkcs1v15::SigningKey;
 use rsa::signature::{SignatureEncoding, Signer};
 use rsa::traits::PublicKeyParts;
@@ -19,115 +21,42 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
 use url::Url;
-use uuid::Uuid;
 
-const WEB: &str = "https://core.example";
-
-/// A year that covers today, with three officers and a regular member.
-async fn set_up(pool: &PgPool) {
-    let today: NaiveDate = years::today();
-    years::add(pool, "Now", today - Days::new(30), today + Days::new(300))
-        .await
-        .expect("the year is added");
-    let officers = "Name,Email,Position,Division
-Vic Santos,vic@dlsu.edu.ph,VP,Finance
-Ana Lee,ana@dlsu.edu.ph,AVP,Finance
-Dom Co,dom@dlsu.edu.ph,AVP,Academics
-";
-    officers::import(pool, officers.as_bytes(), None, today, true)
-        .await
-        .expect("the import runs");
-    let member = "Name,Email\nMia Dee,mia@dlsu.edu.ph\n";
-    members::import(pool, member.as_bytes(), None, today, true)
-        .await
-        .expect("the import runs");
-}
-
-fn router(pool: &PgPool, issuer: &str) -> Router {
-    app::router(App {
-        pool: pool.clone(),
-        config: Arc::new(Config {
-            google_client_id: "core".to_owned(),
-            google_client_secret: "secret".to_owned(),
-            google_issuer: issuer.to_owned(),
-            api_url: Url::parse("https://api.core.example").expect("a URL"),
-            web_url: Url::parse(WEB).expect("a URL"),
-        }),
-    })
-}
-
-struct Answer {
-    status: StatusCode,
-    headers: HeaderMap,
-    body: Value,
-}
-
-async fn send(
-    app: &Router,
-    method: &str,
-    path: &str,
-    headers: &[(&str, &str)],
-    body: Option<Value>,
-) -> Answer {
-    let mut request = Request::builder().method(method).uri(path);
-    for (name, value) in headers {
-        request = request.header(*name, *value);
-    }
-    let body = match body {
-        Some(json) => {
-            request = request.header(header::CONTENT_TYPE, "application/json");
-            Body::from(json.to_string())
-        }
-        None => Body::empty(),
-    };
-    let request = request.body(body).expect("a request");
-    answer(app.clone().oneshot(request).await.expect("an answer")).await
-}
-
-async fn answer(response: axum::response::Response) -> Answer {
-    let (parts, body) = response.into_parts();
-    let bytes = to_bytes(body, usize::MAX).await.expect("a body");
-    Answer {
-        status: parts.status,
-        headers: parts.headers,
-        body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
-    }
-}
-
-async fn id(pool: &PgPool, user: &str) -> Uuid {
-    sqlx::query_scalar("select id from people where email = $1 || '@dlsu.edu.ph'")
-        .bind(user)
-        .fetch_one(pool)
-        .await
-        .expect("they exist")
-}
-
-async fn session(pool: &PgPool, user: &str) -> String {
-    let token = auth::start_session(pool, id(pool, user).await).await;
-    format!("lscs_core_session={}", token.expect("a session"))
-}
+use common::{Answer, WEB, answer, id, router, send, session, set_up};
 
 // --- Permissions ----------------------------------------------------------
 
+/// Goes through openapi.json, so a new route can't be left open by accident.
 #[sqlx::test(migrator = "MIGRATIONS")]
-async fn everything_needs_a_sign_in(pool: PgPool) {
+async fn everything_needs_a_sign_in_or_a_key(pool: PgPool) {
     set_up(&pool).await;
     let app = router(&pool, "http://unused.example");
-    for (method, path) in [
-        ("GET", "/auth/me"),
-        ("GET", "/deputies"),
-        ("POST", "/deputies"),
-    ] {
-        for cookie in ["", "lscs_core_session=made-up"] {
-            let headers = [("cookie", cookie), ("origin", WEB)];
-            let answer = send(&app, method, path, &headers, Some(json!({}))).await;
-            assert_eq!(answer.status, StatusCode::UNAUTHORIZED, "{method} {path}");
+    let described: Value = serde_json::from_str(&app::openapi().expect("JSON")).expect("JSON");
+    let mut checked = 0;
+    for (path, methods) in described["paths"].as_object().expect("paths") {
+        let path = path.replace("{list}", "officers");
+        let path = path.replace(['{', '}'], "");
+        for method in methods.as_object().expect("methods").keys() {
+            if path == "/auth/logout" {
+                continue;
+            }
+            let method = method.to_uppercase();
+            for (name, value) in [
+                ("cookie", ""),
+                ("cookie", "lscs_core_session=made-up"),
+                ("authorization", "Bearer made-up"),
+            ] {
+                let headers = [(name, value), ("origin", WEB)];
+                let answer = send(&app, &method, &path, &headers, Some(json!({}))).await;
+                assert_eq!(answer.status, StatusCode::UNAUTHORIZED, "{method} {path}");
+                assert!(answer.body["error"].is_string(), "{method} {path}");
+            }
+            checked += 1;
         }
     }
-    assert_eq!(
-        send(&app, "GET", "/health", &[], None).await.status,
-        StatusCode::OK
-    );
+    assert!(checked > 20, "only {checked} were checked");
+    let health = send(&app, "GET", "/health", &[], None).await;
+    assert_eq!(health.status, StatusCode::OK);
 }
 
 #[sqlx::test(migrator = "MIGRATIONS")]
@@ -619,4 +548,6 @@ async fn refuses_a_sign_in_that_started_in_another_browser(pool: PgPool) {
     let cookie = [("cookie", "lscs_core_signing_in=mine:nonce:verifier")];
     let answer = send(&app, "GET", cancelled, &cookie, None).await;
     assert_eq!(location(&answer), format!("{WEB}/login?error=oauth_denied"));
+    let logged = "request_log where source = 'Sign-in' and reason = 'Cancelled at Google'";
+    assert_eq!(count(&pool, logged).await, 1);
 }

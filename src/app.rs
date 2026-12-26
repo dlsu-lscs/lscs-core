@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use axum::extract::{DefaultBodyLimit, State};
 use axum::http::{Method, StatusCode, header};
+use axum::middleware::from_fn_with_state;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -13,12 +14,12 @@ use sqlx::PgPool;
 use tower_http::cors::CorsLayer;
 use tower_http::timeout::TimeoutLayer;
 use url::Url;
-use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityScheme};
+use utoipa::openapi::security::{ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa::{Modify, OpenApi, ToSchema};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::{auth, deputies, imports};
+use crate::{apps, auth, deputies, history, imports, logs, people, tools};
 
 pub const GOOGLE: &str = "https://accounts.google.com";
 
@@ -41,7 +42,7 @@ pub struct App {
 
 #[derive(OpenApi)]
 #[openapi(
-    info(title = "LSCS Core", description = "Members, officers and Deputy VPs."),
+    info(title = "LSCS Core", description = "Members, officers, and who has which role in each tool."),
     modifiers(&SignIn),
 )]
 struct Description;
@@ -50,16 +51,39 @@ struct SignIn;
 impl Modify for SignIn {
     fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
         let cookie = ApiKeyValue::with_description(auth::SESSION, "Set by signing in with Google");
-        openapi
-            .components
-            .get_or_insert_default()
-            .add_security_scheme("session", SecurityScheme::ApiKey(ApiKey::Cookie(cookie)));
+        let key = HttpBuilder::new()
+            .scheme(HttpAuthScheme::Bearer)
+            .description(Some("A tool's key. Send it only from the tool's server."))
+            .build();
+        let components = openapi.components.get_or_insert_default();
+        components.add_security_scheme("session", SecurityScheme::ApiKey(ApiKey::Cookie(cookie)));
+        components.add_security_scheme("key", SecurityScheme::Http(key));
     }
 }
 
 /// Everything another program can call. Adding a route here also adds it to openapi.json.
 fn routes() -> OpenApiRouter<App> {
     OpenApiRouter::with_openapi(Description::openapi())
+        .routes(routes!(tools::members))
+        .routes(routes!(tools::member))
+        .routes(routes!(tools::committees))
+        .routes(routes!(apps::list, apps::add))
+        .routes(routes!(apps::change, apps::remove))
+        .routes(routes!(apps::add_key))
+        .routes(routes!(apps::revoke_key))
+        .routes(routes!(apps::add_role))
+        .routes(routes!(apps::remove_role))
+        .routes(routes!(apps::add_rule))
+        .routes(routes!(apps::remove_rule))
+        .routes(routes!(apps::give_role))
+        .routes(routes!(apps::take_role))
+        .routes(routes!(apps::access))
+        .routes(routes!(people::find))
+        .routes(routes!(people::details))
+        .routes(routes!(people::add_position))
+        .routes(routes!(people::end_position))
+        .routes(routes!(history::list))
+        .routes(routes!(logs::list))
         .routes(routes!(auth::me))
         .routes(routes!(auth::logout))
         .routes(routes!(deputies::list, deputies::add))
@@ -85,7 +109,7 @@ pub fn router(app: App) -> Router {
                 .expect("a valid origin"),
         )
         .allow_credentials(true)
-        .allow_methods([Method::GET, Method::POST, Method::DELETE])
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
         .allow_headers([header::CONTENT_TYPE]);
     Router::from(routes())
         .route("/health", get(health))
@@ -98,6 +122,7 @@ pub fn router(app: App) -> Router {
             StatusCode::SERVICE_UNAVAILABLE,
             Duration::from_secs(20),
         ))
+        .layer(from_fn_with_state(app.clone(), logs::record))
         .with_state(app)
 }
 

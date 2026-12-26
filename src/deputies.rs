@@ -251,6 +251,31 @@ pub async fn dismiss(
     Ok(())
 }
 
+/// Ends this person's deputy positions in committees where they're no longer an AVP or trainee.
+pub async fn end_without_base(
+    db: &mut PgConnection,
+    actor: &Actor,
+    person: Uuid,
+    today: NaiveDate,
+) -> Result<()> {
+    let ending: Vec<(Uuid, String, NaiveDate)> = sqlx::query_as(
+        "select d.id, d.committee_code, d.starts_on from appointments d
+         where d.person_id = $1 and d.position_code = 'DVP' and d.ends_on >= $2 and not exists (
+             select 1 from appointments b
+             where b.person_id = d.person_id and b.committee_code = d.committee_code
+                 and b.position_code in ('AVP', 'CT') and b.ends_on >= $2)",
+    )
+    .bind(person)
+    .bind(today)
+    .fetch_all(&mut *db)
+    .await?;
+    for (id, committee, starts_on) in ending {
+        end_appointment(&mut *db, id, starts_on, today).await?;
+        record(&mut *db, actor, "deputy_removed", person, &committee).await?;
+    }
+    Ok(())
+}
+
 /// Checks permission, and makes two changes to one committee wait for each other.
 async fn lock(
     db: &mut PgConnection,
@@ -258,11 +283,12 @@ async fn lock(
     committee: &str,
     person: Uuid,
 ) -> Result<(), Problem> {
-    let division: Option<String> =
-        sqlx::query_scalar("select division_code from committees where code = $1 for update")
-            .bind(committee)
-            .fetch_optional(db)
-            .await?;
+    let division: Option<String> = sqlx::query_scalar(
+        "select division_code from committees where code = $1 for no key update",
+    )
+    .bind(committee)
+    .fetch_optional(db)
+    .await?;
     match division {
         Some(division) if can_set(actor, committee, &division) => {
             if actor.id == person {

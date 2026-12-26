@@ -13,6 +13,17 @@ pub struct Line<'a> {
     record: &'a csv::StringRecord,
 }
 
+impl<'a> Line<'a> {
+    /// One row that didn't come from a file.
+    pub fn single(headings: &'a [String], record: &'a csv::StringRecord) -> Self {
+        Self {
+            number: 1,
+            headings,
+            record,
+        }
+    }
+}
+
 impl Line<'_> {
     /// The text under a heading, or nothing if it's empty, "N/A", or the file doesn't have that column.
     pub fn cell(&self, heading: &str) -> &str {

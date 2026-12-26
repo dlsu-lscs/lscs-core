@@ -171,10 +171,7 @@ pub async fn apply(
     today: NaiveDate,
     importer: Option<&str>,
 ) -> Result<std::result::Result<Applied, Vec<String>>> {
-    // Two imports at once would each miss the other's changes.
-    sqlx::query("lock table appointments, people in share row exclusive mode")
-        .execute(&mut *db)
-        .await?;
+    lock(&mut *db).await?;
     let catalog = Catalog::load(&mut *db).await?;
     let existing = appointments(&mut *db, year).await?;
     // The first list of the year is for the whole year. Later ones add people from that day.
@@ -218,6 +215,83 @@ pub async fn apply(
         changes,
         warnings: warnings(&rows, &catalog),
     }))
+}
+
+/// Two changes to the officers at once would each miss the other's, so the second one waits.
+pub async fn lock(db: &mut PgConnection) -> Result<()> {
+    sqlx::query("lock table appointments, people in share row exclusive mode")
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// One officer who isn't in a file. Empty text means they have none.
+pub struct NewOfficer<'a> {
+    /// Only used for someone who isn't in LSCS Core yet.
+    pub full_name: &'a str,
+    pub email: &'a str,
+    pub position: &'a str,
+    pub division: &'a str,
+    pub committee: &'a str,
+    pub area: &'a str,
+}
+
+/// Gives one person a position from today, with the same checks as the import. Returns the new
+/// appointment and the person, or what's wrong.
+pub async fn start(
+    db: &mut PgConnection,
+    new: NewOfficer<'_>,
+    year: &OfficerYear,
+    today: NaiveDate,
+) -> Result<std::result::Result<(Uuid, Uuid), Vec<String>>> {
+    let known: Option<String> = sqlx::query_scalar("select full_name from people where email = $1")
+        .bind(new.email)
+        .fetch_optional(&mut *db)
+        .await?;
+    let full_name = known.as_deref().unwrap_or(new.full_name);
+    let headings = [
+        "Full name",
+        "Email",
+        "Position",
+        "Division",
+        "Committee",
+        "Area",
+    ];
+    let headings = headings.map(crate::catalog::simplify);
+    let cells = [
+        full_name,
+        new.email,
+        new.position,
+        new.division,
+        new.committee,
+        new.area,
+    ];
+    let record = csv::StringRecord::from(cells.map(str::trim).to_vec());
+    let catalog = Catalog::load(&mut *db).await?;
+    let row = match read_row(&Line::single(&headings, &record), &catalog, year, today) {
+        Err(problems) => return Ok(Err(problems)),
+        Ok(row) => row,
+    };
+    let has_it: bool = sqlx::query_scalar(
+        "select exists (select 1 from appointments a join people p on p.id = a.person_id
+         where p.email = $1 and a.position_code = $2 and a.committee_code is not distinct from $3
+             and a.division_code is not distinct from $4 and a.area_code is not distinct from $5
+             and a.officer_year_id = $6 and a.ends_on >= $7)",
+    )
+    .bind(&row.post.email)
+    .bind(&row.post.position)
+    .bind(&row.post.committee)
+    .bind(&row.post.division)
+    .bind(&row.post.area)
+    .bind(year.id)
+    .bind(today)
+    .fetch_one(&mut *db)
+    .await?;
+    if has_it {
+        return Ok(Err(vec!["they already have that position.".to_owned()]));
+    }
+    save_people(&mut *db, std::slice::from_ref(&row)).await?;
+    Ok(Ok(insert(db, &row, year).await?))
 }
 
 /// Reads every officer in the file, and every mistake.
@@ -467,21 +541,7 @@ async fn save_appointments(
                 });
             }
             None => {
-                sqlx::query(
-                    "insert into appointments (person_id, officer_year_id, position_code,
-                        division_code, committee_code, area_code, starts_on, ends_on)
-                     select id, $2, $3, $4, $5, $6, $7, $8 from people where email = $1",
-                )
-                .bind(&row.post.email)
-                .bind(year.id)
-                .bind(&row.post.position)
-                .bind(&row.post.division)
-                .bind(&row.post.committee)
-                .bind(&row.post.area)
-                .bind(row.starts_on)
-                .bind(year.ends_on)
-                .execute(&mut *db)
-                .await?;
+                insert(&mut *db, row, year).await?;
                 changes.push(Change::Start {
                     post: row.post.clone(),
                     on: row.starts_on,
@@ -490,6 +550,26 @@ async fn save_appointments(
         }
     }
     Ok(changes)
+}
+
+/// Returns the new appointment and the person.
+async fn insert(db: &mut PgConnection, row: &Row, year: &OfficerYear) -> Result<(Uuid, Uuid)> {
+    Ok(sqlx::query_as(
+        "insert into appointments (person_id, officer_year_id, position_code, division_code,
+            committee_code, area_code, starts_on, ends_on)
+         select id, $2, $3, $4, $5, $6, $7, $8 from people where email = $1
+         returning id, person_id",
+    )
+    .bind(&row.post.email)
+    .bind(year.id)
+    .bind(&row.post.position)
+    .bind(&row.post.division)
+    .bind(&row.post.committee)
+    .bind(&row.post.area)
+    .bind(row.starts_on)
+    .bind(year.ends_on)
+    .fetch_one(db)
+    .await?)
 }
 
 /// Deputies aren't in the file. They stay for as long as they're an AVP or trainee of the committee.

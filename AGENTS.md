@@ -20,6 +20,12 @@ migrations/      Database structure, and the divisions, committees and positions
 src/main.rs      Command line
 src/app.rs       The web server's settings, routes and error answers
 src/auth.rs      Google sign-in, sessions, and `Actor`, the signed-in person
+src/tools.rs     What connected tools can ask, with their own keys
+src/apps.rs      Managing those tools: keys, roles, and who gets each role
+src/roles.rs     Who gains or loses a role when something changes
+src/people.rs    Finding people, and changing one officer during the year
+src/history.rs   Showing the change history
+src/logs.rs      The log of requests. Never put a name, email or key in it
 src/deputies.rs  Who can set Deputy VPs, and for whom
 src/imports.rs   Importing lists from the web app
 src/officers.rs  The officer import
@@ -43,7 +49,7 @@ cargo test
 - Put rules in the database where possible, such as unique, foreign key and exclusion constraints.
 - Always pass values to SQL with `bind`.
 - Describe each route with `#[utoipa::path]`, add it to `routes()` in `src/app.rs`, then run `cargo run -- openapi > openapi.json`.
-- Every route that needs a sign-in takes an `Actor`, then checks what that person may do.
+- Every route that needs a sign-in takes an `Actor`, then checks what that person may do. Routes for tools take a `Caller` instead.
 - Work out "today" with `years::today()`, which uses Manila time.
 - Don't use `unwrap()`. Return the error, or use `expect` where failing is impossible.
 - Test with `#[sqlx::test(migrator = "MIGRATIONS")]`, including the cases that must be refused.
