@@ -72,7 +72,7 @@ Uses pnpm. Run `pnpm install`, `pnpm dev`, `pnpm format`, `pnpm lint` and `pnpm 
 - **Class names**: `cn` from the `cn` package
 - **Pages**: `src/app/(app)/` holds the signed-in pages. `Shell` loads the member and sends signed-out people to `/login`. Keep `page.tsx` a server component that renders a component from `src/features/`.
 - **Loading data**: put query options in `src/lib/queries.ts` and render them with `<Load>`, which handles the loading and error states. Each page handles its own empty state.
-- **Changing data**: use `<Form>` or `useAction`, and show a message when it fails.
+- **Changing data**: use `<Form>` or `useAction`, and show a message when it fails. Use `<Panel>` for a form that opens from a button, `<Confirm>` before removing anything, and `<CheckFirst>` when a change can affect who has access.
 - **Access checks** in `src/lib/access.ts` only decide what to show. The API must enforce them.
 
 ```tsx

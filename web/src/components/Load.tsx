@@ -1,6 +1,5 @@
 'use client';
 
-import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
@@ -11,7 +10,14 @@ export function Load<T>({
   what,
   children,
 }: {
-  query: UseQueryResult<T>;
+  /** From `useQuery` or `useInfiniteQuery`. */
+  query: {
+    data: T | undefined;
+    error: unknown;
+    isPending: boolean;
+    isError: boolean;
+    refetch: () => unknown;
+  };
   /** What is loading, such as "your profile". */
   what: string;
   children: (data: T) => ReactNode;

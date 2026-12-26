@@ -123,6 +123,84 @@ export interface Effect {
   warnings: string[];
 }
 
+export interface ToolKey {
+  id: string;
+  name: string;
+  /** The last characters, to tell keys apart. */
+  ending: string;
+  created_at: string;
+  /** Accurate to the hour. */
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+
+/** Gives a role to everyone in a position. */
+export interface Rule {
+  id: string;
+  role: string;
+  /** Empty means any position. */
+  position: string | null;
+  division: string | null;
+  committee: string | null;
+}
+
+/** A role given to one person. */
+export interface Grant {
+  id: string;
+  role: string;
+  person_id: string;
+  full_name: string;
+  reason: string;
+  ends_on: string;
+}
+
+/** Another LSCS app that asks Core who people are. The API calls it an app. */
+export interface Tool {
+  id: string;
+  name: string;
+  can_check_members: boolean;
+  keys: ToolKey[];
+  roles: { code: string; description: string }[];
+  rules: Rule[];
+  grants: Grant[];
+}
+
+/** One reason someone has a role: their position, or that it was given to them. */
+export interface Access {
+  person_id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  position: string | null;
+  reason: string | null;
+  ends_on: string;
+}
+
+/** Something that was changed in LSCS Core. */
+export interface Change {
+  id: number;
+  at: string;
+  actor_name: string;
+  action: string;
+  person_name: string | null;
+  app_name: string | null;
+  committee_name: string | null;
+  officer_year: string | null;
+  detail: string | null;
+}
+
+/** The same request, as often as it was made within one minute. */
+export interface LoggedRequest {
+  id: number;
+  minute: string;
+  source: string;
+  request: string;
+  status: number;
+  reason: string | null;
+  times: number;
+  slowest_ms: number;
+}
+
 interface Problem {
   error: string;
 }

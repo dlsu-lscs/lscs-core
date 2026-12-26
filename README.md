@@ -93,7 +93,13 @@ The President, EVPs and VPs choose deputies on the **Deputies** page, not in the
 
 ## Ask from another tool
 
-A directory admin adds the tool and makes its key. There's no page for this yet, so use the `/apps` requests in [openapi.json](openapi.json). Send the key only from the tool's server, never from a browser:
+On the **Connected tools** page, a directory admin:
+
+1. Adds the tool and makes its key. The key is shown only once.
+2. Adds the roles the tool checks for, such as `admin` or `head`.
+3. Chooses who gets each role: a position, which covers whoever holds it each year, or one person as an exception.
+
+The page also lists everyone who has a role in the tool, and why. Send the key only from the tool's server, never from a browser:
 
 ```bash
 curl https://<API address>/member -H "Authorization: Bearer $CORE_API_KEY" \
@@ -102,14 +108,21 @@ curl https://<API address>/member -H "Authorization: Bearer $CORE_API_KEY" \
 
 The answer has the person's positions, and `roles`: the ones they have in that tool. The tool decides what each role can do.
 
+**In the tool:**
+
+- Use `roles` to decide what someone can do, not their committee or position. Then a new officer year needs no code change.
+- Ask at sign-in, and again every few minutes while they're signed in.
+- If the answer is a 404 with `"state": "absent"`, they aren't in LSCS, so end their access. If Core doesn't answer, keep the last answer for a while.
+- To store people, save Core's `id`. It stays the same if their name or position changes. Each deployment of Core has its own IDs.
+
 ## See what happened
 
-Directory admins can use these, for now without a page:
+Directory admins can see this on the **Activity** page:
 
-- `GET /history`: who changed what.
-- `GET /logs`: what each tool asked for in the last 30 days, and which keys and sign-ins were refused. Add `?problems=true` for only those.
+- **Changes:** who changed what.
+- **Requests:** what each tool asked for in the last 30 days, and which keys and sign-ins were refused.
 
-The server's own log has a line for every request. Neither one has names, emails or keys.
+The server's own log has a line for every request. The requests and the server's log never have names, emails or keys.
 
 ## Check your changes
 

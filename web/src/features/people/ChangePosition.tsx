@@ -1,30 +1,16 @@
 'use client';
 
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { FormError } from '@/components/Form';
+import { useQuery } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { CheckFirst } from '@/components/CheckFirst';
 import { Load } from '@/components/Load';
-import { Button } from '@/components/ui/button';
+import { Panel } from '@/components/Panel';
+import { cleanEmail, PersonField } from '@/components/PersonField';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
-import {
-  request,
-  type Catalog,
-  type Directory,
-  type DirectoryOfficer,
-  type Effect,
-} from '@/lib/api';
-import { catalogOptions, useAction } from '@/lib/queries';
-import { EffectSummary } from './EffectSummary';
+import type { Catalog, Directory, DirectoryOfficer } from '@/lib/api';
+import { catalogOptions } from '@/lib/queries';
 import { placeOf } from './place';
 
 /** Gives someone a position, or replaces the person who has it. */
@@ -38,34 +24,26 @@ export function ChangePosition({
   /** The button that opens it. */
   children: ReactNode;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const catalog = useQuery({ ...catalogOptions, enabled: isOpen });
+  const catalog = useQuery(catalogOptions);
   return (
-    <Sheet open={isOpen} onOpenChange={setIsOpen}>
-      <SheetTrigger asChild>{children}</SheetTrigger>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle>
-            {replacing ? `Replace ${replacing.full_name}` : 'Give someone a position'}
-          </SheetTitle>
-          <SheetDescription>
-            It starts today. Update the officer CSV too, or the next import will undo it.
-          </SheetDescription>
-        </SheetHeader>
-        <div className="px-4 pb-4">
-          <Load query={catalog} what="the positions">
-            {(loaded) => (
-              <PositionForm
-                catalog={loaded}
-                directory={directory}
-                replacing={replacing}
-                onDone={() => setIsOpen(false)}
-              />
-            )}
-          </Load>
-        </div>
-      </SheetContent>
-    </Sheet>
+    <Panel
+      button={children}
+      title={replacing ? `Replace ${replacing.full_name}` : 'Give someone a position'}
+      description="It starts today. Update the officer CSV too, or the next import will undo it."
+    >
+      {(close) => (
+        <Load query={catalog} what="the positions">
+          {(loaded) => (
+            <PositionForm
+              catalog={loaded}
+              directory={directory}
+              replacing={replacing}
+              onDone={close}
+            />
+          )}
+        </Load>
+      )}
+    </Panel>
   );
 }
 
@@ -88,9 +66,9 @@ function PositionForm({
   const [area, setArea] = useState(replacing?.area ?? '');
   const [alsoEnds, setAlsoEnds] = useState<string[]>([]);
 
-  const address = email.trim().toLowerCase();
-  const people = new Map([...members, ...officers].map((p) => [p.email, p.full_name]));
-  const knownName = people.get(address);
+  const address = cleanEmail(email);
+  const people = [...members, ...officers];
+  const knownName = people.find((person) => person.email === address)?.full_name;
   // Deputy positions end by themselves, together with the position they come with.
   const theirs = officers.filter((o) => o.email === address && o.position !== 'DVP');
 
@@ -112,46 +90,9 @@ function PositionForm({
       ...theirs.map((o) => o.appointment_id).filter((id) => alsoEnds.includes(id)),
     ],
   };
-  // What was last checked. Any difference means it has to be checked again.
-  const key = JSON.stringify(change);
-  const [checked, setChecked] = useState('');
-  const check = useMutation({
-    mutationFn: () => request<Effect>('POST', '/positions?preview=true', change),
-  });
-  const save = useAction(() => request<Effect>('POST', '/positions', change), onDone);
-  const isChecked = checked === key;
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    setChecked(key);
-    save.reset();
-    check.mutate();
-  };
   return (
-    <form onSubmit={submit} className="grid gap-4">
-      <div className="grid gap-1.5">
-        <Label htmlFor="person">DLSU email</Label>
-        <Input
-          id="person"
-          type="email"
-          list="people"
-          required
-          autoComplete="off"
-          aria-describedby="person-name"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <datalist id="people">
-          {[...people].map(([address, name]) => (
-            <option key={address} value={address}>
-              {name}
-            </option>
-          ))}
-        </datalist>
-        <p id="person-name" className="text-sm text-muted-foreground">
-          {knownName ?? 'Type a name or email to find someone in this year’s lists.'}
-        </p>
-      </div>
+    <CheckFirst path="/positions" change={change} onDone={onDone}>
+      <PersonField people={people} value={email} onChange={setEmail} />
       {address.endsWith('@dlsu.edu.ph') && !knownName && (
         <div className="grid gap-1.5">
           <Label htmlFor="full-name">Full name</Label>
@@ -220,23 +161,7 @@ function PositionForm({
           ))}
         </fieldset>
       )}
-      {isChecked && <FormError error={check.error ?? save.error} />}
-      {isChecked && check.data && <EffectSummary effect={check.data} />}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="submit"
-          variant={isChecked && check.data ? 'outline' : 'default'}
-          disabled={check.isPending || save.isPending}
-        >
-          {check.isPending ? 'Checking…' : 'See what changes'}
-        </Button>
-        {isChecked && check.data && (
-          <Button type="button" disabled={save.isPending} onClick={() => save.mutate(undefined)}>
-            {save.isPending ? 'Saving…' : 'Save'}
-          </Button>
-        )}
-      </div>
-    </form>
+    </CheckFirst>
   );
 }
 

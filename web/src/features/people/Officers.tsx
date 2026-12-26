@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { matches, SearchBox } from '@/components/SearchBox';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import {
@@ -12,7 +13,6 @@ import {
 import type { DirectoryOfficer } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { placeOf } from './place';
-import { matches, SearchBox } from './SearchBox';
 
 export function Officers({
   officers,

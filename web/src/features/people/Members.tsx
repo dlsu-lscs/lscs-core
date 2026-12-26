@@ -1,3 +1,4 @@
+import { matches, SearchBox } from '@/components/SearchBox';
 import { useState } from 'react';
 import {
   Table,
@@ -8,7 +9,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { DirectoryMember } from '@/lib/api';
-import { matches, SearchBox } from './SearchBox';
 
 export function Members({ members }: { members: DirectoryMember[] }) {
   const [search, setSearch] = useState('');

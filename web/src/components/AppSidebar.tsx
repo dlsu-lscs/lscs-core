@@ -5,7 +5,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  FiActivity,
   FiHome,
+  FiLink,
   FiLogOut,
   FiMoon,
   FiMoreVertical,
@@ -47,7 +49,13 @@ export function AppSidebar({ me, onSignOut }: { me: Me; onSignOut: () => void })
     { href: '/dashboard', label: 'Dashboard', icon: FiHome },
     ...(canSeePeople(me) ? [{ href: '/people', label: 'People', icon: FiUsers }] : []),
     ...(canSetDeputies(me) ? [{ href: '/deputies', label: 'Deputies', icon: FiUserCheck }] : []),
-    ...(isDirectoryAdmin(me) ? [{ href: '/import', label: 'Import', icon: FiUpload }] : []),
+    ...(isDirectoryAdmin(me)
+      ? [
+          { href: '/import', label: 'Import', icon: FiUpload },
+          { href: '/tools', label: 'Connected tools', icon: FiLink },
+          { href: '/activity', label: 'Activity', icon: FiActivity },
+        ]
+      : []),
   ];
   return (
     <Sidebar collapsible="icon" variant="inset">

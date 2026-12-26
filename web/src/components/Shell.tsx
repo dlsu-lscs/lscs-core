@@ -15,6 +15,8 @@ const SECTIONS = [
   ['/people', 'People'],
   ['/deputies', 'Deputies'],
   ['/import', 'Import'],
+  ['/tools', 'Connected tools'],
+  ['/activity', 'Activity'],
 ] as const;
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -67,10 +69,11 @@ export function Shell({ children }: { children: ReactNode }) {
             {SECTIONS.find(([path]) => pathname.startsWith(path))?.[1]}
           </span>
         </header>
+        {/* Rows keep their full height, or long tables shrink to fit and scroll inside themselves. */}
         <div
           ref={content}
           tabIndex={-1}
-          className="@container/main grid min-h-0 min-w-0 flex-1 content-start gap-6 px-4 py-6 outline-none md:overflow-y-auto lg:px-6"
+          className="@container/main grid min-h-0 min-w-0 flex-1 auto-rows-max content-start gap-6 px-4 py-6 outline-none md:overflow-y-auto lg:px-6"
         >
           {signOut.isError && (
             <p role="alert" className="text-sm font-medium text-destructive">

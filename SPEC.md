@@ -2,7 +2,7 @@
 
 LSCS Core is the one place that knows who is in LSCS, what position they hold this year, and what role that gives them in each LSCS tool.
 
-**Status:** in progress. Step 1 of the build order is done, along with Google sign-in and setting Deputy VPs.
+**Status:** in progress. Steps 1 to 4 of the build order are done, except for a page to change committees and positions.
 
 The Go version stays live on `main` until the apps that use it have moved. It's also saved under the tag `go-final`.
 
@@ -154,9 +154,9 @@ These call the Go version today:
 ## Build order
 
 1. People, officer years, divisions, committees, positions, and the yearly officer and member imports *(done, in the app or from the command line)*
-2. Apps, keys, and the API for tools *(done, without admin pages)*
-3. Roles and the change history *(done, without admin pages)*
-4. Google sign-in *(done)*, setting Deputy VPs *(done)*, and the admin pages
+2. Apps, keys, and the API for tools *(done)*
+3. Roles and the change history *(done)*
+4. Google sign-in, setting Deputy VPs, and the admin pages *(done, except for changing committees and positions)*
 5. Connect other tools, once the API is settled
 
 Each step comes with tests against a real database, including tests that the wrong person and the wrong app are refused.

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Load } from '@/components/Load';
 import { PageTitle } from '@/components/Section';
 import { Button } from '@/components/ui/button';
+import { Tabs } from '@/components/Tabs';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { isDirectoryAdmin } from '@/lib/access';
@@ -56,25 +57,17 @@ function Lists({ directory }: { directory: Directory }) {
   const canChange = me !== undefined && isDirectoryAdmin(me) && year.id === years[0].id;
   const [list, setList] = useState<'officers' | 'members'>('officers');
   const officerCount = new Set(officers.map((officer) => officer.person_id)).size;
-  const tabs = [
-    ['officers', 'Officers', officerCount],
-    ['members', 'Members', members.length],
-  ] as const;
   return (
     <>
-      <div role="group" aria-label="List" className="flex flex-wrap gap-2">
-        {tabs.map(([key, label, count]) => (
-          <Button
-            key={key}
-            variant="outline"
-            aria-pressed={list === key}
-            className="aria-pressed:border-brand aria-pressed:text-gold-text dark:aria-pressed:border-brand"
-            onClick={() => setList(key)}
-          >
-            {label} ({count})
-          </Button>
-        ))}
-      </div>
+      <Tabs
+        label="List"
+        value={list}
+        onChange={setList}
+        tabs={[
+          ['officers', `Officers (${officerCount})`],
+          ['members', `Members (${members.length})`],
+        ]}
+      />
       {canChange && list === 'officers' && (
         <div>
           <ChangePosition directory={directory}>

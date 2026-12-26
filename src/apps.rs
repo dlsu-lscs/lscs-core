@@ -104,7 +104,7 @@ pub struct Added {
     ),
 )]
 pub async fn list(State(app): State<App>, actor: Actor) -> Result<Json<Vec<AppDetails>>, Problem> {
-    actor.require_admin("manage apps")?;
+    actor.require_admin("manage connected tools")?;
     let apps: Vec<(Uuid, String, bool)> =
         sqlx::query_as("select id, name, can_check_members from apps order by name")
             .fetch_all(&app.pool)
@@ -190,7 +190,7 @@ pub async fn add(
     actor: Actor,
     Json(new): Json<AppSettings>,
 ) -> Result<(StatusCode, Json<Added>), Problem> {
-    actor.require_admin("manage apps")?;
+    actor.require_admin("manage connected tools")?;
     let mut tx = app.pool.begin().await?;
     let id = sqlx::query_scalar(
         "insert into apps (name, can_check_members) values ($1, $2) returning id",
@@ -275,7 +275,7 @@ pub async fn remove(
     if has_keys {
         return Err(Problem::new(
             StatusCode::CONFLICT,
-            "This app still has a working key. Revoke its keys first.",
+            "This tool still has a working key. Revoke its keys first.",
         ));
     }
     // The rules and grants point at roles too, so they go before the roles do.
@@ -817,13 +817,13 @@ async fn open<'a>(
     actor: &'a Actor,
     id: Uuid,
 ) -> Result<(Transaction<'static, Postgres>, Log<'a>), Problem> {
-    actor.require_admin("manage apps")?;
+    actor.require_admin("manage connected tools")?;
     let mut tx = app.pool.begin().await?;
     let name: Option<String> = sqlx::query_scalar("select name from apps where id = $1 for update")
         .bind(id)
         .fetch_optional(&mut *tx)
         .await?;
-    let name = name.ok_or_else(|| missing("app"))?;
+    let name = name.ok_or_else(|| missing("tool"))?;
     Ok((tx, Log::new(actor, &name)))
 }
 
@@ -883,10 +883,10 @@ fn explain(error: sqlx::Error) -> Problem {
     let (status, message) = match constraint(&error) {
         Some("apps_name_unique") => (
             StatusCode::CONFLICT,
-            "There's already an app with that name.",
+            "There's already a tool with that name.",
         ),
-        Some("app_roles_unique") => (StatusCode::CONFLICT, "This app already has that role."),
-        Some("role_rules_unique") => (StatusCode::CONFLICT, "This app already has that rule."),
+        Some("app_roles_unique") => (StatusCode::CONFLICT, "This tool already has that role."),
+        Some("role_rules_unique") => (StatusCode::CONFLICT, "This tool already has that rule."),
         Some("role_grants_overlap") => (StatusCode::CONFLICT, "They already have that role."),
         Some("apps_name_length" | "app_keys_name_length") => (
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -902,7 +902,7 @@ fn explain(error: sqlx::Error) -> Problem {
         ),
         Some("role_rules_role" | "role_grants_role") => (
             StatusCode::UNPROCESSABLE_ENTITY,
-            "This app doesn't have that role. Add the role first.",
+            "This tool doesn't have that role. Add the role first.",
         ),
         Some("role_rules_position") => (
             StatusCode::UNPROCESSABLE_ENTITY,
