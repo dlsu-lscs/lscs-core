@@ -57,7 +57,6 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:dev
             ${{ env.IMAGE }}:dev-${{ github.sha }}
-          build-args: ${{ matrix.app == 'web' && format('NEXT_PUBLIC_API_URL={0}', vars.DEV_API_URL) || '' }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,scope=${{ matrix.app }},mode=max
 

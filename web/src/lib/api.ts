@@ -1,4 +1,12 @@
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+/**
+ * Where the API is. It comes from the server's settings when the app starts, not when it's built.
+ * The root layout puts it on the page, because the browser can't read the server's settings.
+ */
+export function apiUrl(): string {
+  const url =
+    typeof document === 'undefined' ? process.env.API_URL : document.documentElement.dataset.apiUrl;
+  return (url || 'http://localhost:8080').replace(/\/+$/, '');
+}
 
 /** A position someone holds today. */
 export interface Held {
@@ -50,7 +58,7 @@ const isProblem = (body: unknown): body is Problem =>
   typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string';
 
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(`${apiUrl()}${path}`, {
     method,
     credentials: 'include',
     ...(body !== undefined && {

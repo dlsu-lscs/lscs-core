@@ -103,7 +103,7 @@ Every push to `dev` is tested, built into two images (`lscs-core-api:dev` and `l
 **Set up once**
 
 1. In Dokploy, add a PostgreSQL database, an API app and a web app, each separate from the live ones.
-2. Give the API app the settings in [.env.example](.env.example), with its real addresses. It updates its own database structure when it starts.
+2. Give the API app the settings in [.env.example](.env.example), with its real addresses. It updates its own database structure when it starts. The web app needs only `API_URL`, which it reads when it starts.
 3. In the Google client, add `<API address>/auth/google/callback` as a redirect address.
 4. In GitHub, under **Settings → Secrets and variables → Actions**, add these. Add the variable last, because it turns deployments on.
 

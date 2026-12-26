@@ -6,12 +6,6 @@ RUN corepack enable && corepack prepare pnpm@10 --activate
 
 WORKDIR /app
 
-# Build arguments
-ARG NEXT_PUBLIC_API_URL
-
-# Set env var at build time
-ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
-
 # Copy package files
 COPY package.json pnpm-lock.yaml* .npmrc ./
 
@@ -33,6 +27,10 @@ WORKDIR /app
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
+
+# The API's address. Set API_URL in the app's environment. The build argument is the older way.
+ARG NEXT_PUBLIC_API_URL
+ENV API_URL=${NEXT_PUBLIC_API_URL}
 
 # Environment variables
 ENV NODE_ENV=production

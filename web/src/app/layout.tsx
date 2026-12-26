@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
+import { apiUrl } from '@/lib/api';
 import { Providers } from './providers';
 import './globals.css';
 
@@ -14,10 +16,12 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Makes the page when it's asked for, so it uses the current settings and not the build's.
+  await connection();
   return (
     // The theme is applied before React starts, so the class differs from the server's.
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={inter.variable} data-api-url={apiUrl()} suppressHydrationWarning>
       <body className="min-h-dvh font-sans antialiased">
         <Providers>{children}</Providers>
       </body>

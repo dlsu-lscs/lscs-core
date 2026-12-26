@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { FcGoogle } from 'react-icons/fc';
 import { Button } from '@/components/ui/button';
-import { API_BASE } from '@/lib/api';
+import { apiUrl } from '@/lib/api';
 import { meOptions } from '@/lib/queries';
 
 export function SignIn() {
@@ -17,7 +17,7 @@ export function SignIn() {
 
   return (
     <Button variant="outline" size="lg" className="w-full" asChild>
-      <a href={`${API_BASE}/auth/google/login`}>
+      <a href={`${apiUrl()}/auth/google/login`}>
         <FcGoogle aria-hidden className="size-5" />
         Continue with Google
       </a>
