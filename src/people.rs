@@ -2,6 +2,8 @@
 //!
 //! The next officer import still replaces the whole list, so it needs these changes too.
 
+use std::collections::BTreeSet;
+
 use anyhow::Result;
 use axum::Json;
 use axum::extract::{Path, Query, State};
@@ -201,9 +203,10 @@ pub struct NewPosition {
     #[schema(example = "SI")]
     committee: Option<String>,
     area: Option<String>,
-    /// The ID of a position that ends when this one starts: the one they had before, or the one of
-    /// the person they're replacing
-    replaces: Option<Uuid>,
+    /// The IDs of positions that end when this one starts, such as the one they had before and the
+    /// one of the person they're replacing
+    #[serde(default)]
+    ends: BTreeSet<Uuid>,
 }
 
 /// Give someone a position, starting today
@@ -222,7 +225,7 @@ pub struct NewPosition {
         (status = 201, body = Effect),
         (status = 401, body = ErrorAnswer),
         (status = 403, description = "Not a directory admin, or themselves", body = ErrorAnswer),
-        (status = 404, description = "The position to replace isn't there", body = ErrorAnswer),
+        (status = 404, description = "A position to end isn't there", body = ErrorAnswer),
         (status = 422, description = "The position or place is wrong, or they already have it", body = ErrorAnswer),
     ),
 )]
@@ -241,10 +244,10 @@ pub async fn add_position(
     if email == actor.email {
         return Err(their_own());
     }
-    let replaced = match new.replaces {
-        Some(id) => Some(end(&mut tx, &actor, id).await?),
-        None => None,
-    };
+    let mut left = BTreeSet::new();
+    for id in new.ends {
+        left.insert(end(&mut tx, &actor, id).await?);
+    }
     let year = years::find(&mut tx, None, today()).await?;
     let officer = NewOfficer {
         full_name: new.full_name.as_deref().unwrap_or_default(),
@@ -264,14 +267,14 @@ pub async fn add_position(
         Problem::new(StatusCode::UNPROCESSABLE_ENTITY, message)
     })?;
     let (title, crowded) = describe(&mut tx, id).await?;
-    if let Some(person) = replaced {
-        deputies::end_without_base(&mut tx, &actor, person, today()).await?;
+    for person in &left {
+        deputies::end_without_base(&mut tx, &actor, *person, today()).await?;
     }
     record(&mut tx, &actor, "officer_added", person, &title).await?;
 
     let mut effect = before.compare(&mut tx, today()).await?;
     effect.warnings.extend(crowded);
-    if let Some(person) = replaced {
+    for person in left {
         effect.warnings.extend(leaving(&mut tx, person).await?);
     }
     if options.preview {
@@ -398,7 +401,7 @@ async fn leaving(db: &mut PgConnection, person: Uuid) -> Result<Option<String>> 
     .fetch_optional(db)
     .await?;
     Ok(gone.map(|name| {
-        format!("{name} isn't in this year's member list, so they lose access to every tool.")
+        format!("{name} isn't in this year's member list, so tools will no longer count them as part of LSCS.")
     }))
 }
 

@@ -1,5 +1,12 @@
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import { get, type CommitteeDeputies, type Directory, type Me, type YearChoice } from './api';
+import {
+  get,
+  type Catalog,
+  type CommitteeDeputies,
+  type Directory,
+  type Me,
+  type YearChoice,
+} from './api';
 
 export const meOptions = queryOptions({
   queryKey: ['me'],
@@ -22,6 +29,11 @@ export const directoryOptions = (year?: string) =>
     queryFn: () => get<Directory>(year ? `/directory?year=${year}` : '/directory'),
     placeholderData: keepPreviousData,
   });
+
+export const catalogOptions = queryOptions({
+  queryKey: ['catalog'],
+  queryFn: () => get<Catalog>('/catalog'),
+});
 
 /** Runs a change, then reloads what's on screen. */
 export function useAction<T, R>(run: (input: T) => Promise<R>, onDone?: () => void) {

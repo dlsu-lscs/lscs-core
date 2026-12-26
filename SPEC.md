@@ -125,7 +125,7 @@ Uses the design already on `dev`.
 
 - **Everyone:** their own record and their roles.
 - **President, EVPs and VPs:** the officer and member lists, to look at, and the Deputy VPs they can set.
-- **Directory admins:** people, yearly import, committees and positions, apps and keys, roles, the change history, and the logs.
+- **Directory admins:** changing one officer, yearly import, committees and positions, apps and keys, roles, the change history, and the logs.
 
 The officer list comes from the EVP for Internals. Officers and members are imported each year from the two tabs of the CSO organization database, exported as CSV. Each import shows what would change and saves only after an admin confirms it. During the year, admins can also change one officer at a time. Changes to rules and officers can be previewed, to see who would gain or lose a role. The columns are in the [README](README.md).
 

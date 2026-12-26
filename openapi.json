@@ -1088,6 +1088,40 @@
         ]
       }
     },
+    "/catalog": {
+      "get": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Every division, committee, area and position",
+        "operationId": "get_catalog",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/committees": {
       "get": {
         "tags": [
@@ -1983,7 +2017,7 @@
             }
           },
           "404": {
-            "description": "The position to replace isn't there",
+            "description": "A position to end isn't there",
             "content": {
               "application/json": {
                 "schema": {
@@ -2314,6 +2348,92 @@
           }
         }
       },
+      "Catalog": {
+        "type": "object",
+        "required": [
+          "divisions",
+          "committees",
+          "areas",
+          "positions"
+        ],
+        "properties": {
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogEntry"
+            }
+          },
+          "committees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogEntry"
+            }
+          },
+          "divisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogEntry"
+            }
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogPosition"
+            },
+            "description": "Highest first."
+          }
+        }
+      },
+      "CatalogEntry": {
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The division of a committee, or the committee of an area."
+          }
+        }
+      },
+      "CatalogPosition": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "belongs_to"
+        ],
+        "properties": {
+          "belongs_to": {
+            "type": "string",
+            "description": "society, division, committee, or any."
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "usual_holders": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How many people usually hold it at once in the same place."
+          }
+        }
+      },
       "CommitteeDeputies": {
         "type": "object",
         "required": [
@@ -2428,6 +2548,7 @@
           "person_id",
           "full_name",
           "email",
+          "position",
           "position_name",
           "starts_on"
         ],
@@ -2436,13 +2557,31 @@
             "type": "string",
             "format": "uuid"
           },
+          "area": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "area_name": {
             "type": [
               "string",
               "null"
             ]
           },
+          "committee": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "committee_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "division": {
             "type": [
               "string",
               "null"
@@ -2463,6 +2602,9 @@
           "person_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "position": {
+            "type": "string"
           },
           "position_name": {
             "type": "string"
@@ -3001,6 +3143,15 @@
           "email": {
             "type": "string"
           },
+          "ends": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The IDs of positions that end when this one starts, such as the one they had before and the\none of the person they're replacing",
+            "uniqueItems": true
+          },
           "full_name": {
             "type": [
               "string",
@@ -3011,14 +3162,6 @@
           "position": {
             "type": "string",
             "example": "VP"
-          },
-          "replaces": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid",
-            "description": "The ID of a position that ends when this one starts: the one they had before, or the one of\nthe person they're replacing"
           }
         }
       },

@@ -73,9 +73,13 @@ export interface DirectoryMember {
 /** One position. Someone with two is listed twice. */
 export interface DirectoryOfficer extends DirectoryMember {
   appointment_id: string;
+  position: string;
   position_name: string;
+  division: string | null;
   division_name: string | null;
+  committee: string | null;
   committee_name: string | null;
+  area: string | null;
   area_name: string | null;
   starts_on: string;
 }
@@ -87,6 +91,36 @@ export interface Directory {
   officers: DirectoryOfficer[];
   members: DirectoryMember[];
   vacancies: string[];
+}
+
+interface CatalogEntry {
+  code: string;
+  name: string;
+  /** The division of a committee, or the committee of an area. */
+  parent: string | null;
+}
+
+export interface Catalog {
+  divisions: CatalogEntry[];
+  committees: CatalogEntry[];
+  areas: CatalogEntry[];
+  /** Highest first. */
+  positions: { code: string; name: string; belongs_to: string }[];
+}
+
+interface HasRole {
+  person_id: string;
+  full_name: string;
+  app: string;
+  role: string;
+}
+
+/** What a change does to people's roles in the tools. */
+export interface Effect {
+  saved: boolean;
+  gained: HasRole[];
+  lost: HasRole[];
+  warnings: string[];
 }
 
 interface Problem {

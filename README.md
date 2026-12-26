@@ -47,7 +47,7 @@ cargo run -- import-members members.csv --confirm            # the same, for mem
 
 Officers count as members, so they don't have to be in both lists.
 
-A directory admin can also change one officer at a time, for now only with the `/positions` requests in [openapi.json](openapi.json). **Update your officer list too,** or the next import will undo the change.
+A directory admin can also change one officer at a time, on the **People** page. **Update your officer list too,** or the next import will undo the change.
 
 **The Officers and Members tabs of the CSO organization database work as they are.** Export each tab as a CSV. You don't need the main page.
 
@@ -81,7 +81,7 @@ Open http://localhost:3000. Only this year's officers and members can sign in, s
 
 ## See who's in LSCS
 
-The **People** page lists each year's officers and members, and the positions nobody holds. It's only for looking, and only for the President, EVPs and VPs, and the Technology deputies. Next year's officers stay hidden until their year starts.
+The **People** page lists each year's officers and members, and the positions nobody holds. It's for the President, EVPs and VPs, and the Technology deputies. Directory admins can also give someone a position, replace who has it, or end it. They see who gains or loses access before saving. Next year's officers stay hidden until their year starts.
 
 ## Deputy VPs
 

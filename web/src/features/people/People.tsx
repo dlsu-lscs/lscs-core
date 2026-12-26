@@ -7,8 +7,11 @@ import { PageTitle } from '@/components/Section';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { isDirectoryAdmin } from '@/lib/access';
 import type { Directory } from '@/lib/api';
-import { directoryOptions } from '@/lib/queries';
+import { directoryOptions, meOptions } from '@/lib/queries';
+import { ChangePosition } from './ChangePosition';
+import { EndPosition } from './EndPosition';
 import { Members } from './Members';
 import { Officers } from './Officers';
 
@@ -46,7 +49,11 @@ export function People() {
   );
 }
 
-function Lists({ directory: { officers, members, vacancies } }: { directory: Directory }) {
+function Lists({ directory }: { directory: Directory }) {
+  const { year, years, officers, members, vacancies } = directory;
+  const me = useQuery(meOptions).data;
+  // Earlier years can't be changed.
+  const canChange = me !== undefined && isDirectoryAdmin(me) && year.id === years[0].id;
   const [list, setList] = useState<'officers' | 'members'>('officers');
   const officerCount = new Set(officers.map((officer) => officer.person_id)).size;
   const tabs = [
@@ -68,8 +75,35 @@ function Lists({ directory: { officers, members, vacancies } }: { directory: Dir
           </Button>
         ))}
       </div>
+      {canChange && list === 'officers' && (
+        <div>
+          <ChangePosition directory={directory}>
+            <Button>Give someone a position</Button>
+          </ChangePosition>
+        </div>
+      )}
       {list === 'officers' ? (
-        <Officers officers={officers} vacancies={vacancies} />
+        <Officers
+          officers={officers}
+          vacancies={vacancies}
+          actions={
+            canChange
+              ? (officer) =>
+                  // Nobody changes their own position, and deputies are on their own page.
+                  officer.person_id !== me.id &&
+                  officer.position !== 'DVP' && (
+                    <div className="flex gap-2">
+                      <ChangePosition directory={directory} replacing={officer}>
+                        <Button variant="outline" size="sm">
+                          Replace<span className="sr-only"> {officer.full_name}</span>
+                        </Button>
+                      </ChangePosition>
+                      <EndPosition officer={officer} />
+                    </div>
+                  )
+              : undefined
+          }
+        />
       ) : (
         <Members members={members} />
       )}

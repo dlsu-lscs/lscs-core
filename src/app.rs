@@ -79,6 +79,7 @@ fn routes() -> OpenApiRouter<App> {
         .routes(routes!(apps::take_role))
         .routes(routes!(apps::access))
         .routes(routes!(directory::show))
+        .routes(routes!(directory::catalog))
         .routes(routes!(people::find))
         .routes(routes!(people::details))
         .routes(routes!(people::add_position))

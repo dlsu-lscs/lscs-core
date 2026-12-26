@@ -1,9 +1,12 @@
 //! The divisions, committees, areas and positions an officer can have.
 
 use anyhow::Result;
+use serde::Serialize;
 use sqlx::PgConnection;
+use utoipa::ToSchema;
 
-#[derive(Debug, Clone, sqlx::FromRow)]
+#[derive(Debug, Clone, Serialize, ToSchema, sqlx::FromRow)]
+#[schema(as = CatalogEntry)]
 pub struct Entry {
     pub code: String,
     pub name: String,
@@ -11,35 +14,44 @@ pub struct Entry {
     pub parent: Option<String>,
 }
 
-#[derive(Debug, Clone, sqlx::FromRow)]
+#[derive(Debug, Clone, Serialize, ToSchema, sqlx::FromRow)]
+#[schema(as = CatalogPosition)]
 pub struct Position {
     pub code: String,
     pub name: String,
+    /// society, division, committee, or any.
     pub belongs_to: String,
+    /// How many people usually hold it at once in the same place.
     pub usual_holders: Option<i16>,
 }
 
+#[derive(Serialize, ToSchema)]
 pub struct Catalog {
     pub divisions: Vec<Entry>,
     pub committees: Vec<Entry>,
     pub areas: Vec<Entry>,
+    /// Highest first.
     pub positions: Vec<Position>,
 }
 
 impl Catalog {
     pub async fn load(db: &mut PgConnection) -> Result<Self> {
         Ok(Self {
-            divisions: sqlx::query_as("select code, name, null as parent from divisions")
-                .fetch_all(&mut *db)
-                .await?,
-            committees: sqlx::query_as(
-                "select code, name, division_code as parent from committees",
+            divisions: sqlx::query_as(
+                "select code, name, null as parent from divisions order by name",
             )
             .fetch_all(&mut *db)
             .await?,
-            areas: sqlx::query_as("select code, name, committee_code as parent from areas")
-                .fetch_all(&mut *db)
-                .await?,
+            committees: sqlx::query_as(
+                "select code, name, division_code as parent from committees order by name",
+            )
+            .fetch_all(&mut *db)
+            .await?,
+            areas: sqlx::query_as(
+                "select code, name, committee_code as parent from areas order by name",
+            )
+            .fetch_all(&mut *db)
+            .await?,
             positions: sqlx::query_as(
                 "select code, name, belongs_to, usual_holders from positions order by rank",
             )

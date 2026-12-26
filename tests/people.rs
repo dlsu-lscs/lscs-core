@@ -5,7 +5,7 @@ mod common;
 use axum::http::StatusCode;
 use chrono::Days;
 use lscs_core::{MIGRATIONS, years};
-use serde_json::{Value, json};
+use serde_json::json;
 use sqlx::PgPool;
 
 use common::{WEB, World, id, send, session};
@@ -38,7 +38,7 @@ async fn an_officer_is_replaced(pool: PgPool) {
     let sams = world.position("sam", "AVP").await;
     let history = world.count("audit_log").await;
     let sam = json!({
-        "email": "Sam@dlsu.edu.ph", "position": "VP", "committee": "SI", "replaces": toms
+        "email": "Sam@dlsu.edu.ph", "position": "VP", "committee": "SI", "ends": [toms, sams]
     });
 
     let preview = world
@@ -70,12 +70,9 @@ async fn an_officer_is_replaced(pool: PgPool) {
         (&found["position_id"], &found["roles"]),
         (&json!("VP"), &json!(["head"]))
     );
-    assert_eq!(world.count("audit_log").await, history + 2);
+    assert_eq!(world.count("audit_log").await, history + 3);
 
-    // Sam was still an AVP too. That ends separately.
-    world
-        .done("DELETE", &format!("/positions/{sams}"), json!({}))
-        .await;
+    // Sam's old position ended too.
     let found = world.find(&key, "sam").await.body;
     assert_eq!(found["positions"].as_array().map(Vec::len), Some(1));
 }
@@ -85,7 +82,7 @@ async fn an_officer_is_promoted(pool: PgPool) {
     let world = World::new(pool).await;
     let old = world.position("ana", "CT").await;
     let new = json!({
-        "email": "ana@dlsu.edu.ph", "position": "AVP", "committee": "ACADS", "replaces": old
+        "email": "ana@dlsu.edu.ph", "position": "AVP", "committee": "ACADS", "ends": [old]
     });
     let saved = world.as_admin("POST", "/positions", new.clone()).await;
     assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.body);
@@ -108,7 +105,7 @@ async fn an_officer_is_promoted(pool: PgPool) {
     assert_eq!(ana["is_current"], true);
 
     let mut again = new;
-    again["replaces"] = Value::Null;
+    again["ends"] = json!([]);
     let status = StatusCode::UNPROCESSABLE_ENTITY;
     let message = world.refused("POST", "/positions", again, status).await;
     assert_eq!(message, "They already have that position.");
@@ -164,7 +161,7 @@ async fn a_deputy_stops_with_their_position(pool: PgPool) {
     // As a trainee of the same committee, Sam can stay a deputy.
     let avp = world.position("sam", "AVP").await;
     let trainee = json!({
-        "email": "sam@dlsu.edu.ph", "position": "CT", "committee": "SI", "replaces": avp
+        "email": "sam@dlsu.edu.ph", "position": "CT", "committee": "SI", "ends": [avp]
     });
     world.done("POST", "/positions", trainee).await;
     assert_eq!(
@@ -206,7 +203,7 @@ async fn wrong_changes_are_refused(pool: PgPool) {
             "your own position",
         ),
         (
-            json!({ "email": "ana@dlsu.edu.ph", "position": "EVP", "division": "TECH", "replaces": eli }),
+            json!({ "email": "ana@dlsu.edu.ph", "position": "EVP", "division": "TECH", "ends": [eli] }),
             own,
             "your own position",
         ),
@@ -237,7 +234,7 @@ async fn wrong_changes_are_refused(pool: PgPool) {
         ),
         // The replacement isn't valid, so Vic has to keep the position.
         (
-            json!({ "email": "ana@dlsu.edu.ph", "position": "VP", "committee": "SI", "division": "OPS", "replaces": vic }),
+            json!({ "email": "ana@dlsu.edu.ph", "position": "VP", "committee": "SI", "division": "OPS", "ends": [vic] }),
             wrong,
             "isn't part of that division",
         ),

@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::app::{App, ErrorAnswer, Problem};
 use crate::auth::Actor;
+use crate::catalog::Catalog;
 use crate::years::today;
 
 fn can_see(actor: &Actor) -> bool {
@@ -51,9 +52,13 @@ pub struct DirectoryOfficer {
     person_id: Uuid,
     full_name: String,
     email: String,
+    position: String,
     position_name: String,
+    division: Option<String>,
     division_name: Option<String>,
+    committee: Option<String>,
     committee_name: Option<String>,
+    area: Option<String>,
     area_name: Option<String>,
     starts_on: NaiveDate,
 }
@@ -111,8 +116,10 @@ pub async fn show(
     let day = today().min(year.ends_on);
 
     let officers = sqlx::query_as(
-        "select a.id as appointment_id, a.person_id, p.full_name, p.email, o.name as position_name,
-                d.name as division_name, c.name as committee_name, r.name as area_name, a.starts_on
+        "select a.id as appointment_id, a.person_id, p.full_name, p.email,
+                a.position_code as position, o.name as position_name, a.division_code as division,
+                d.name as division_name, a.committee_code as committee, c.name as committee_name,
+                a.area_code as area, r.name as area_name, a.starts_on
          from appointments a
          join people p on p.id = a.person_id
          join positions o on o.code = a.position_code
@@ -164,4 +171,21 @@ pub async fn show(
         members,
         vacancies,
     }))
+}
+
+/// Every division, committee, area and position
+#[utoipa::path(
+    get,
+    path = "/catalog",
+    operation_id = "get_catalog",
+    tag = "People",
+    security(("session" = [])),
+    responses(
+        (status = 200, body = Catalog),
+        (status = 401, body = ErrorAnswer),
+    ),
+)]
+pub async fn catalog(State(app): State<App>, _actor: Actor) -> Result<Json<Catalog>, Problem> {
+    let mut db = app.pool.acquire().await?;
+    Ok(Json(Catalog::load(&mut db).await?))
 }

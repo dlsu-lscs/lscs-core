@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import {
@@ -11,14 +11,18 @@ import {
 } from '@/components/ui/table';
 import type { DirectoryOfficer } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import { placeOf } from './place';
 import { matches, SearchBox } from './SearchBox';
 
 export function Officers({
   officers,
   vacancies,
+  actions,
 }: {
   officers: DirectoryOfficer[];
   vacancies: string[];
+  /** The buttons in each row, for people who can change positions. */
+  actions?: (officer: DirectoryOfficer) => ReactNode;
 }) {
   const [search, setSearch] = useState('');
   const [position, setPosition] = useState('');
@@ -85,6 +89,7 @@ export function Officers({
               <TableHead>Committee or division</TableHead>
               <TableHead>Email</TableHead>
               <TableHead>Since</TableHead>
+              {actions && <TableHead>Change</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -93,13 +98,14 @@ export function Officers({
                 <TableCell className="font-medium">{officer.full_name}</TableCell>
                 <TableCell>{officer.position_name}</TableCell>
                 <TableCell>
-                  {officer.committee_name ?? officer.division_name ?? 'All of LSCS'}
+                  {placeOf(officer)}
                   {officer.area_name && (
                     <span className="block text-muted-foreground">{officer.area_name}</span>
                   )}
                 </TableCell>
                 <TableCell>{officer.email}</TableCell>
                 <TableCell>{formatDate(officer.starts_on)}</TableCell>
+                {actions && <TableCell>{actions(officer)}</TableCell>}
               </TableRow>
             ))}
           </TableBody>

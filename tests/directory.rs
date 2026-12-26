@@ -150,3 +150,23 @@ async fn earlier_years_are_kept_and_next_year_is_hidden(pool: PgPool) {
     let old = directory(&world, "old", "").await;
     assert_eq!(old.status, StatusCode::UNAUTHORIZED);
 }
+
+#[sqlx::test(migrator = "MIGRATIONS")]
+async fn the_catalog_has_everything_to_choose_from(pool: PgPool) {
+    let world = World::new(pool).await;
+    let catalog = world.as_admin("GET", "/catalog", json!({})).await.body;
+    let count = |name: &str| catalog[name].as_array().map(Vec::len);
+    assert_eq!(count("positions"), Some(7));
+    assert_eq!(
+        (count("divisions"), count("committees"), count("areas")),
+        (Some(4), Some(12), Some(4))
+    );
+    assert_eq!(catalog["positions"][0]["code"], "PRES");
+    let finance = json!({ "code": "FIN", "name": "Finance", "parent": "OPS" });
+    assert!(
+        catalog["committees"]
+            .as_array()
+            .expect("a list")
+            .contains(&finance)
+    );
+}
