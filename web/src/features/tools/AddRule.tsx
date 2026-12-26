@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckFirst } from '@/components/CheckFirst';
 import { Panel } from '@/components/Panel';
+import { PlaceSelect } from '@/components/PlaceSelect';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -73,28 +74,14 @@ function RuleForm({
         </Select>
       </div>
       {position && belongsTo !== 'society' && (
-        <div className="grid gap-1.5">
-          <Label htmlFor="rule-place">Where</Label>
-          <Select id="rule-place" value={place} onChange={(event) => setPlace(event.target.value)}>
-            <option value="">Everywhere</option>
-            <optgroup label="Divisions">
-              {catalog.divisions.map(({ code, name }) => (
-                <option key={code} value={`division ${code}`}>
-                  {name} division
-                </option>
-              ))}
-            </optgroup>
-            {belongsTo !== 'division' && (
-              <optgroup label="Committees">
-                {catalog.committees.map(({ code, name }) => (
-                  <option key={code} value={`committee ${code}`}>
-                    {name}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </Select>
-        </div>
+        <PlaceSelect
+          label="Where"
+          everywhere="Everywhere"
+          catalog={catalog}
+          onlyDivisions={belongsTo === 'division'}
+          value={place}
+          onChange={setPlace}
+        />
       )}
     </CheckFirst>
   );

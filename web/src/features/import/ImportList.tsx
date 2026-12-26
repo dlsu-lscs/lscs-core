@@ -109,6 +109,7 @@ function ImportForm({ years }: { years: YearChoice[] }) {
           <Input
             id="file"
             type="file"
+            className="file:mr-3"
             accept=".csv,text/csv"
             required
             onChange={(event) => {

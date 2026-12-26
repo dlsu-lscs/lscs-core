@@ -55,6 +55,7 @@ export function ToolDetails({ id }: { id: string }) {
                   </Panel>
                   <Confirm
                     button="Remove"
+                    variant="outline"
                     about={tool.name}
                     title={`Remove ${tool.name}?`}
                     confirm="Remove tool"

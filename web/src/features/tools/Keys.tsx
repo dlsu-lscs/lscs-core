@@ -94,7 +94,8 @@ function KeyTable({ tool, keys }: { tool: Tool; keys: ToolKey[] }) {
             </TableCell>
             <TableCell>{formatDate(key.created_at)}</TableCell>
             <TableCell>{key.last_used_at ? formatDateTime(key.last_used_at) : 'Never'}</TableCell>
-            <TableCell>
+            {/* Lines the button's words up with the heading. */}
+            <TableCell className="-ml-3 block">
               <Confirm
                 button="Revoke"
                 about={`the ${key.name} key`}

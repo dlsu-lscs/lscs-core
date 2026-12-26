@@ -20,6 +20,7 @@ import { useAction } from '@/lib/queries';
 /** A button that asks before it removes something. */
 export function Confirm({
   button,
+  variant = 'ghost',
   about,
   title,
   children,
@@ -29,6 +30,8 @@ export function Confirm({
   onDone,
 }: {
   button: string;
+  /** Quiet by default, because it's usually in a list. */
+  variant?: 'ghost' | 'outline';
   /** Finishes the button's name for screen readers, such as "Ana Lee’s position". */
   about: string;
   title: string;
@@ -63,7 +66,7 @@ export function Confirm({
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant={variant} size="sm">
           {button}
           <span className="sr-only"> {about}</span>
         </Button>

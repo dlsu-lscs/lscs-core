@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 import { Form } from '@/components/Form';
 import { Load } from '@/components/Load';
-import { PageTitle, Section } from '@/components/Section';
+import { PageTitle } from '@/components/Section';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { request, type CommitteeDeputies, type Officer } from '@/lib/api';
@@ -28,11 +28,11 @@ export function Deputies() {
                 : 'Only the President, EVPs and VPs can set deputies.'}
             </p>
           </div>
-          <div className="grid gap-6 @3xl/main:grid-cols-2">
+          <ul className="grid max-w-5xl">
             {committees.map((committee) => (
               <Committee key={committee.committee} {...committee} />
             ))}
-          </div>
+          </ul>
         </>
       )}
     </Load>
@@ -41,17 +41,18 @@ export function Deputies() {
 
 function Committee({ committee, committee_name, deputies, candidates }: CommitteeDeputies) {
   return (
-    <Section title={committee_name}>
-      <div className="grid gap-4 rounded-lg border bg-card p-4 shadow-xs">
-        {deputies.length === 0 ? (
-          <p className="text-muted-foreground">No deputies yet.</p>
-        ) : (
+    <li className="grid gap-x-8 gap-y-3 border-t py-5 @3xl/main:grid-cols-[1fr_1.5fr]">
+      <div>
+        <h2 className="font-semibold">{committee_name}</h2>
+        <p className="text-sm text-muted-foreground">
+          {deputies.length === 0 ? 'No deputies yet' : `${deputies.length} of ${MOST}`}
+        </p>
+      </div>
+      <div className="grid gap-4">
+        {deputies.length > 0 && (
           <ul className="grid gap-3">
             {deputies.map((deputy) => (
-              <li
-                key={deputy.person_id}
-                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
-              >
+              <li key={deputy.person_id} className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="font-medium break-words">{deputy.full_name}</p>
                   <p className="text-sm text-muted-foreground">
@@ -76,7 +77,7 @@ function Committee({ committee, committee_name, deputies, candidates }: Committe
             </p>
           ))}
       </div>
-    </Section>
+    </li>
   );
 }
 
@@ -85,9 +86,10 @@ function AddDeputy({ committee, candidates }: { committee: string; candidates: O
   return (
     <Form
       submit="Add deputy"
+      inline
       onSubmit={({ person_id }) => request('POST', '/deputies', { committee, person_id })}
     >
-      <div className="grid gap-1.5">
+      <div className="grid min-w-48 flex-1 gap-1.5">
         <Label htmlFor={id}>New deputy</Label>
         <Select id={id} name="person_id" required defaultValue="">
           <option value="" disabled>

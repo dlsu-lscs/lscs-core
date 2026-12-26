@@ -1,14 +1,8 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { formatDateTime } from '@/lib/format';
+import { Section } from '@/components/Section';
+import type { Change } from '@/lib/api';
+import { formatDay, formatTime } from '@/lib/format';
 import { changesOptions, toolsOptions } from '@/lib/queries';
 import { describeChange } from './describeChange';
 import { Filter } from './Filter';
@@ -30,33 +24,42 @@ export function Changes() {
         what="the changes"
         empty="Nothing has been changed yet."
       >
-        {(changes) => (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>When</TableHead>
-                <TableHead>Who</TableHead>
-                <TableHead>What they did</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {changes.map((change) => {
-                const { what, detail } = describeChange(change);
-                return (
-                  <TableRow key={change.id}>
-                    <TableCell>{formatDateTime(change.at)}</TableCell>
-                    <TableCell className="font-medium">{change.actor_name}</TableCell>
-                    <TableCell className="min-w-64 break-words whitespace-normal">
-                      {what}
-                      {detail && <span className="block text-muted-foreground">{detail}</span>}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
+        {(changes) =>
+          byDay(changes).map(([day, ofDay]) => (
+            <Section key={day} title={day}>
+              <ul className="grid max-w-3xl">
+                {ofDay.map((change) => (
+                  <li
+                    key={change.id}
+                    className="grid grid-cols-[4.5rem_1fr] gap-x-4 border-t py-2.5 text-sm"
+                  >
+                    <time dateTime={change.at} className="text-muted-foreground tabular-nums">
+                      {formatTime(change.at)}
+                    </time>
+                    <p className="min-w-0 break-words">
+                      <span className="font-medium">{change.actor_name}</span>{' '}
+                      {describeChange(change)}
+                      {change.detail && (
+                        <span className="block text-muted-foreground">{change.detail}</span>
+                      )}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ))
+        }
       </Pages>
     </>
   );
+}
+
+/** Splits changes by the day they were made, and keeps their order. */
+function byDay(changes: Change[]) {
+  const days = new Map<string, Change[]>();
+  for (const change of changes) {
+    const day = formatDay(change.at);
+    days.set(day, [...(days.get(day) ?? []), change]);
+  }
+  return [...days];
 }

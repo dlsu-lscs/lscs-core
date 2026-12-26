@@ -4,6 +4,7 @@ import { useTheme } from 'next-themes';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import type { IconType } from 'react-icons';
 import {
   FiActivity,
   FiHome,
@@ -30,6 +31,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -45,15 +47,26 @@ export function AppSidebar({ me, onSignOut }: { me: Me; onSignOut: () => void })
   const { setOpenMobile } = useSidebar();
   const close = () => setOpenMobile(false);
 
-  const links = [
-    { href: '/dashboard', label: 'Dashboard', icon: FiHome },
-    ...(canSeePeople(me) ? [{ href: '/people', label: 'People', icon: FiUsers }] : []),
-    ...(canSetDeputies(me) ? [{ href: '/deputies', label: 'Deputies', icon: FiUserCheck }] : []),
+  const groups: { title?: string; links: { href: string; label: string; icon: IconType }[] }[] = [
+    {
+      links: [
+        { href: '/dashboard', label: 'Dashboard', icon: FiHome },
+        ...(canSeePeople(me) ? [{ href: '/people', label: 'People', icon: FiUsers }] : []),
+        ...(canSetDeputies(me)
+          ? [{ href: '/deputies', label: 'Deputies', icon: FiUserCheck }]
+          : []),
+      ],
+    },
     ...(isDirectoryAdmin(me)
       ? [
-          { href: '/import', label: 'Import', icon: FiUpload },
-          { href: '/tools', label: 'Connected tools', icon: FiLink },
-          { href: '/activity', label: 'Activity', icon: FiActivity },
+          {
+            title: 'For directory admins',
+            links: [
+              { href: '/import', label: 'Import', icon: FiUpload },
+              { href: '/tools', label: 'Connected tools', icon: FiLink },
+              { href: '/activity', label: 'Activity', icon: FiActivity },
+            ],
+          },
         ]
       : []),
   ];
@@ -83,36 +96,39 @@ export function AppSidebar({ me, onSignOut }: { me: Me; onSignOut: () => void })
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label="Main">
-          <SidebarGroup>
-            <SidebarGroupContent>
-              <SidebarMenu className="gap-1">
-                {links.map(({ href, label, icon: Icon }) => {
-                  const current = pathname.startsWith(href);
-                  return (
-                    <SidebarMenuItem key={href}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={current}
-                        tooltip={label}
-                        // A full-height bar. The button's rounded corners trim its outer edge, and the inner edge stays
-                        // straight. A shadow would curve the inner edge too.
-                        className="relative h-10 data-[active=true]:[&>svg]:text-gold-text data-[active=true]:before:absolute data-[active=true]:before:inset-y-0 data-[active=true]:before:left-0 data-[active=true]:before:w-[3px] data-[active=true]:before:bg-brand"
-                      >
-                        <Link
-                          href={href}
-                          onClick={close}
-                          aria-current={current ? 'page' : undefined}
+          {groups.map(({ title, links }) => (
+            <SidebarGroup key={title ?? 'main'}>
+              {title && <SidebarGroupLabel>{title}</SidebarGroupLabel>}
+              <SidebarGroupContent>
+                <SidebarMenu className="gap-1">
+                  {links.map(({ href, label, icon: Icon }) => {
+                    const current = pathname.startsWith(href);
+                    return (
+                      <SidebarMenuItem key={href}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={current}
+                          tooltip={label}
+                          // A full-height bar. The button's rounded corners trim its outer edge, and the inner edge stays
+                          // straight. A shadow would curve the inner edge too.
+                          className="relative h-10 data-[active=true]:[&>svg]:text-gold-text data-[active=true]:before:absolute data-[active=true]:before:inset-y-0 data-[active=true]:before:left-0 data-[active=true]:before:w-[3px] data-[active=true]:before:bg-brand"
                         >
-                          <Icon aria-hidden />
-                          <span>{label}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+                          <Link
+                            href={href}
+                            onClick={close}
+                            aria-current={current ? 'page' : undefined}
+                          >
+                            <Icon aria-hidden />
+                            <span>{label}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
         </nav>
       </SidebarContent>
       <SidebarFooter>

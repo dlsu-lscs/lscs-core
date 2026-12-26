@@ -81,6 +81,8 @@ Open http://localhost:3000. Only this year's officers and members can sign in, s
 
 ## See who's in LSCS
 
+The **Dashboard** shows who leads each division and committee this year, and which seats are empty. Choose a committee to see its officers. Anyone who can't see the **People** page gets the same chart without names.
+
 The **People** page lists each year's officers and members, and the positions nobody holds. It's for the President, EVPs and VPs, and the Technology deputies. Directory admins can also give someone a position, replace who has it, or end it. They see who gains or loses access before saving. Next year's officers stay hidden until their year starts.
 
 ## Deputy VPs
