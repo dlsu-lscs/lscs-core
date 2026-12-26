@@ -18,7 +18,7 @@ use utoipa::{Modify, OpenApi, ToSchema};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::{auth, deputies};
+use crate::{auth, deputies, imports};
 
 pub const GOOGLE: &str = "https://accounts.google.com";
 
@@ -64,6 +64,12 @@ fn routes() -> OpenApiRouter<App> {
         .routes(routes!(auth::logout))
         .routes(routes!(deputies::list, deputies::add))
         .routes(routes!(deputies::remove))
+        .routes(routes!(imports::list))
+        .merge(
+            OpenApiRouter::new()
+                .routes(routes!(imports::import))
+                .layer(DefaultBodyLimit::max(imports::LARGEST)),
+        )
 }
 
 /// The contents of openapi.json.

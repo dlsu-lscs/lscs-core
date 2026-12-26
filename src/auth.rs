@@ -59,6 +59,17 @@ pub struct Held {
 }
 
 impl Actor {
+    /// The President, EVPs, and the Technology VPs and their deputies.
+    pub fn is_directory_admin(&self) -> bool {
+        self.positions
+            .iter()
+            .any(|held| match held.position.as_str() {
+                "PRES" | "EVP" => true,
+                "VP" | "DVP" => held.division.as_deref() == Some("TECH"),
+                _ => false,
+            })
+    }
+
     /// Nothing if they aren't a member or officer today.
     pub async fn load(pool: &PgPool, id: Uuid, today: NaiveDate) -> Result<Option<Self>> {
         let person: Option<(String, String)> = sqlx::query_as(

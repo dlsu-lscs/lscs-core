@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import { get, type CommitteeDeputies, type Me } from './api';
+import { get, type CommitteeDeputies, type Me, type YearChoice } from './api';
 
 export const meOptions = queryOptions({
   queryKey: ['me'],
@@ -10,8 +10,13 @@ export const deputiesOptions = queryOptions({
   queryFn: () => get<CommitteeDeputies[]>('/deputies'),
 });
 
+export const importYearsOptions = queryOptions({
+  queryKey: ['import-years'],
+  queryFn: () => get<YearChoice[]>('/imports'),
+});
+
 /** Runs a change, then reloads what's on screen. */
-export function useAction<T>(run: (input: T) => Promise<unknown>, onDone?: () => void) {
+export function useAction<T, R>(run: (input: T) => Promise<R>, onDone?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: run,

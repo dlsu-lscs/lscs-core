@@ -21,6 +21,7 @@ src/main.rs      Command line
 src/app.rs       The web server's settings, routes and error answers
 src/auth.rs      Google sign-in, sessions, and `Actor`, the signed-in person
 src/deputies.rs  Who can set Deputy VPs, and for whom
+src/imports.rs   Importing lists from the web app
 src/officers.rs  The officer import
 src/members.rs   The member import
 src/sheet.rs     Reads CSV files for both imports

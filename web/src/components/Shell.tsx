@@ -13,6 +13,7 @@ import { meOptions } from '@/lib/queries';
 const SECTIONS = [
   ['/dashboard', 'Dashboard'],
   ['/deputies', 'Deputies'],
+  ['/import', 'Import'],
 ] as const;
 
 export function Shell({ children }: { children: ReactNode }) {

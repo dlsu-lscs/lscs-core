@@ -79,7 +79,7 @@ The President, EVPs and VPs set these in the web app, so they aren't in the offi
 
 ### Turnover
 
-The access comes with the position, so when a DVP is replaced, the old one loses it and the new one gets it. The first import is run from the server, because nobody is an admin yet.
+The access comes with the position, so when a DVP is replaced, the old one loses it and the new one gets it. Nobody is an admin at first, so the first one is added from the server. They import everyone else in the app. An import for the current year can't change the importer's own position.
 
 ## Data
 
@@ -93,7 +93,7 @@ The access comes with the position, so when a DVP is replaced, the old one loses
 | `apps`, `app_keys` | Each connected tool and its keys, stored as hashes |
 | `app_roles` | The roles each tool has |
 | `role_grants` | A role given to a position or a person for one officer year |
-| `audit_log` | Who changed what, and when. Only Deputy VP changes so far |
+| `audit_log` | Who changed what, and when. Deputy VP changes and imports made in the app so far |
 | `sessions` | Signed-in browsers, stored as hashes. They last 7 days |
 
 Student IDs and contact numbers aren't stored. An ID number shouldn't identify people across tools. Add a field only when a tool needs it.
@@ -148,7 +148,7 @@ These call the Go version today:
 
 ## Build order
 
-1. People, officer years, divisions, committees, positions, and the yearly officer and member imports *(done, run from the command line)*
+1. People, officer years, divisions, committees, positions, and the yearly officer and member imports *(done, in the app or from the command line)*
 2. Apps, keys, and the API for tools
 3. Roles and the change history
 4. Google sign-in *(done)*, setting Deputy VPs *(done)*, and the admin pages

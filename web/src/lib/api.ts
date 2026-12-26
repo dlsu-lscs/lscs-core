@@ -42,6 +42,23 @@ export interface CommitteeDeputies {
   candidates: Officer[];
 }
 
+export interface YearChoice {
+  first_year: number;
+  name: string;
+  officers: number;
+  members: number;
+}
+
+export interface ImportResult {
+  saved: boolean;
+  /** Mistakes to fix in the file. If there are any, nothing is saved. */
+  problems: string[];
+  warnings: string[];
+  changes: { what: string; detail: string }[];
+  new_members: number;
+  already_members: number;
+}
+
 interface Problem {
   error: string;
 }
@@ -57,13 +74,15 @@ export class ApiError extends Error {
 const isProblem = (body: unknown): body is Problem =>
   typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string';
 
+/** Sends a CSV file as it is, and anything else as JSON. */
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const isFile = body instanceof File;
   const response = await fetch(`${apiUrl()}${path}`, {
     method,
     credentials: 'include',
     ...(body !== undefined && {
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
+      headers: { 'content-type': isFile ? 'text/csv' : 'application/json' },
+      body: isFile ? body : JSON.stringify(body),
     }),
   });
   const parsed: unknown = await response.json().catch(() => null);

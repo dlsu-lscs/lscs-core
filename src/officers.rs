@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::io::Read;
 
-use anyhow::Result;
+use anyhow::{Result, bail};
 use chrono::{Days, NaiveDate};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
@@ -84,17 +84,37 @@ pub enum Change {
     },
 }
 
+impl Change {
+    /// What kind of change it is, and the details.
+    pub fn parts(&self) -> (&'static str, String) {
+        match self {
+            Self::AddPerson { email, full_name } => {
+                ("New person", format!("{full_name} <{email}>"))
+            }
+            Self::Rename { email, from, to } => ("New name", format!("{email}: {from} -> {to}")),
+            Self::Start { post, on } => ("Starts", format!("{post}, from {on}")),
+            Self::Reschedule { post, from, to } => {
+                ("Start date", format!("{post}, {from} -> {to}"))
+            }
+            Self::End { post } => ("Ends today", post.to_string()),
+        }
+    }
+
+    /// The email of the person whose position this changes. A new name isn't a change of position.
+    fn position_of(&self) -> Option<&str> {
+        match self {
+            Self::Start { post, .. } | Self::Reschedule { post, .. } | Self::End { post } => {
+                Some(&post.email)
+            }
+            Self::AddPerson { .. } | Self::Rename { .. } => None,
+        }
+    }
+}
+
 impl fmt::Display for Change {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Self::AddPerson { email, full_name } => write!(f, "New person   {full_name} <{email}>"),
-            Self::Rename { email, from, to } => write!(f, "New name     {email}: {from} -> {to}"),
-            Self::Start { post, on } => write!(f, "Starts       {post}, from {on}"),
-            Self::Reschedule { post, from, to } => {
-                write!(f, "Start date   {post}, {from} -> {to}")
-            }
-            Self::End { post } => write!(f, "Ends today   {post}"),
-        }
+        let (what, detail) = self.parts();
+        write!(f, "{what:<13}{detail}")
     }
 }
 
@@ -119,20 +139,55 @@ pub async fn import(
     confirm: bool,
 ) -> Result<Outcome> {
     let mut tx = pool.begin().await?;
+    let year = years::find(&mut tx, year, today).await?;
+    let applied = match apply(&mut tx, file, &year, today, None).await? {
+        Err(problems) => return Ok(Outcome::Rejected(problems)),
+        Ok(applied) => applied,
+    };
+    if confirm {
+        tx.commit().await?;
+    } else {
+        tx.rollback().await?;
+    }
+    Ok(Outcome::Ready {
+        year,
+        changes: applied.changes,
+        warnings: applied.warnings,
+        saved: confirm,
+    })
+}
+
+pub struct Applied {
+    pub changes: Vec<Change>,
+    pub warnings: Vec<String>,
+}
+
+/// Makes every change, or lists the file's mistakes. The caller keeps or undoes the changes.
+/// `importer` is the email of the signed-in person, if there is one.
+pub async fn apply(
+    db: &mut PgConnection,
+    file: impl Read,
+    year: &OfficerYear,
+    today: NaiveDate,
+    importer: Option<&str>,
+) -> Result<std::result::Result<Applied, Vec<String>>> {
     // Two imports at once would each miss the other's changes.
     sqlx::query("lock table appointments, people in share row exclusive mode")
-        .execute(&mut *tx)
+        .execute(&mut *db)
         .await?;
-    let year = years::find(&mut tx, year, today).await?;
-    let catalog = Catalog::load(&mut tx).await?;
-    let existing = appointments(&mut tx, &year).await?;
+    let catalog = Catalog::load(&mut *db).await?;
+    let existing = appointments(&mut *db, year).await?;
     // The first list of the year is for the whole year. Later ones add people from that day.
-    let default_start = if existing.is_empty() {
+    // The importer doesn't count, because someone has to be added before anyone can import.
+    let is_first = existing
+        .iter()
+        .all(|a| Some(a.post.email.as_str()) == importer);
+    let default_start = if is_first {
         year.starts_on
     } else {
         today.max(year.starts_on)
     };
-    let (rows, mut problems) = read(file, &catalog, &year, default_start)?;
+    let (rows, mut problems) = read(file, &catalog, year, default_start)?;
 
     let (open, ended): (Vec<_>, Vec<_>) = existing.into_iter().partition(|a| a.ends_on >= today);
     for row in &rows {
@@ -147,22 +202,22 @@ pub async fn import(
         }
     }
     if !problems.is_empty() {
-        return Ok(Outcome::Rejected(problems));
+        return Ok(Err(problems));
     }
 
-    let mut changes = save_people(&mut tx, &rows).await?;
-    changes.extend(save_appointments(&mut tx, &rows, &open, &year, today).await?);
-    if confirm {
-        tx.commit().await?;
-    } else {
-        tx.rollback().await?;
+    let mut changes = save_people(&mut *db, &rows).await?;
+    changes.extend(save_appointments(&mut *db, &rows, &open, year, today).await?);
+    let is_this_year = year.starts_on <= today;
+    if is_this_year && importer.is_some() && changes.iter().any(|c| c.position_of() == importer) {
+        bail!(
+            "This list changes your own position, or leaves you out. Fix your row, or ask another \
+             directory admin to import it."
+        );
     }
-    Ok(Outcome::Ready {
-        year,
+    Ok(Ok(Applied {
         changes,
         warnings: warnings(&rows, &catalog),
-        saved: confirm,
-    })
+    }))
 }
 
 /// Reads every officer in the file, and every mistake.

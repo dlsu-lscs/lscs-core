@@ -8,7 +8,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD as BASE64;
-use chrono::{Days, NaiveDate, Utc};
+use chrono::{Datelike, Days, NaiveDate, Utc};
 use lscs_core::app::{self, App, Config};
 use lscs_core::{MIGRATIONS, auth, members, officers, years};
 use rsa::pkcs1v15::SigningKey;
@@ -81,7 +81,10 @@ async fn send(
         None => Body::empty(),
     };
     let request = request.body(body).expect("a request");
-    let response = app.clone().oneshot(request).await.expect("an answer");
+    answer(app.clone().oneshot(request).await.expect("an answer")).await
+}
+
+async fn answer(response: axum::response::Response) -> Answer {
     let (parts, body) = response.into_parts();
     let bytes = to_bytes(body, usize::MAX).await.expect("a body");
     Answer {
@@ -244,6 +247,209 @@ async fn access_ends_with_the_session_or_the_position(pool: PgPool) {
         .await
         .expect("the update runs");
     assert_eq!(me(&mia).await, StatusCode::UNAUTHORIZED);
+}
+
+// --- Imports --------------------------------------------------------------
+
+/// Someone who holds only this position, in the officer year that covers today.
+async fn add_officer(pool: &PgPool, position: &str, division: &str) -> String {
+    let mut db = pool.acquire().await.expect("a connection");
+    let year = years::find_or_add(&mut db, first_year())
+        .await
+        .expect("a year");
+    sqlx::query(
+        "with p as (insert into people (email, full_name) values ('me@dlsu.edu.ph', 'Me Go') returning id)
+         insert into appointments (person_id, officer_year_id, position_code, division_code, committee_code, starts_on, ends_on)
+         select id, $1, $2, d.code, (select code from committees c where c.division_code = d.code and $2 = 'VP' limit 1), $3, $4
+         from p left join divisions d on d.code = $5",
+    )
+    .bind(year.id)
+    .bind(position)
+    .bind(year.starts_on)
+    .bind(year.ends_on)
+    .bind(division)
+    .execute(pool)
+    .await
+    .expect("they're added");
+    session(pool, "me").await
+}
+
+fn first_year() -> i32 {
+    let today = years::today();
+    today.year() - i32::from(today.month() < 9)
+}
+
+async fn upload(app: &Router, cookie: &str, path: &str, file: &str) -> Answer {
+    let request = Request::builder()
+        .method("POST")
+        .uri(path)
+        .header("cookie", cookie)
+        .header("origin", WEB)
+        .header("content-type", "text/csv")
+        .body(Body::from(file.to_owned()))
+        .expect("a request");
+    answer(app.clone().oneshot(request).await.expect("an answer")).await
+}
+
+async fn count(pool: &PgPool, table: &str) -> i64 {
+    sqlx::query_scalar(&format!("select count(*) from {table}"))
+        .fetch_one(pool)
+        .await
+        .expect("the query runs")
+}
+
+const LIST: &str = "Name,Email,Position,Division
+Me Go,me@dlsu.edu.ph,EVP,Technology
+Ana Lee,ana@dlsu.edu.ph,AVP,Finance
+Ben Uy,ben@dlsu.edu.ph,VP,Finance
+";
+
+#[sqlx::test(migrator = "MIGRATIONS")]
+async fn an_admin_previews_then_saves_the_officers(pool: PgPool) {
+    let me = add_officer(&pool, "EVP", "TECH").await;
+    let app = router(&pool, "http://unused.example");
+    let path = format!("/imports/officers?first_year={}", first_year());
+
+    let preview = upload(&app, &me, &path, LIST).await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
+    assert_eq!(preview.body["saved"], false);
+    assert_eq!(preview.body["changes"].as_array().map(Vec::len), Some(4));
+    assert_eq!(
+        count(&pool, "appointments").await,
+        1,
+        "a preview saves nothing"
+    );
+
+    let saved = upload(&app, &me, &format!("{path}&confirm=true"), LIST).await;
+    assert_eq!(saved.body["saved"], true);
+    assert_eq!(count(&pool, "appointments").await, 3);
+    assert_eq!(
+        count(&pool, "audit_log where action = 'officers_imported'").await,
+        1
+    );
+    let late = "appointments a join officer_years y on y.id = officer_year_id where a.starts_on <> y.starts_on";
+    assert_eq!(
+        count(&pool, late).await,
+        0,
+        "the first full list starts with the year"
+    );
+
+    let again = upload(&app, &me, &format!("{path}&confirm=true"), LIST).await;
+    assert_eq!(again.body["changes"], json!([]));
+    assert_eq!(
+        count(&pool, "audit_log").await,
+        1,
+        "nothing changed, so nothing is recorded"
+    );
+
+    let years = send(&app, "GET", "/imports", &[("cookie", &me)], None)
+        .await
+        .body;
+    assert_eq!(years[0]["officers"], 3);
+    assert_eq!(years[1]["first_year"], first_year() + 1);
+}
+
+#[sqlx::test(migrator = "MIGRATIONS")]
+async fn an_admin_imports_members_and_next_year(pool: PgPool) {
+    let me = add_officer(&pool, "PRES", "").await;
+    let app = router(&pool, "http://unused.example");
+    let file = "Name,Email\nMia Dee,mia@dlsu.edu.ph\nNoa Yu,noa@dlsu.edu.ph\n";
+    let path = format!("/imports/members?first_year={}&confirm=true", first_year());
+    let saved = upload(&app, &me, &path, file).await;
+    assert_eq!(
+        (&saved.body["saved"], &saved.body["new_members"]),
+        (&json!(true), &json!(2))
+    );
+    assert_eq!(
+        count(&pool, "audit_log where action = 'members_imported'").await,
+        1
+    );
+
+    // The new officers replace everyone, including the person importing them.
+    let next = format!("/imports/officers?first_year={}", first_year() + 1);
+    let list = LIST.replace("Me Go,me@", "Eli Ty,eli@");
+    let preview = upload(&app, &me, &next, &list).await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
+    assert_eq!(
+        count(&pool, "officer_years").await,
+        1,
+        "a preview doesn't add the year"
+    );
+    let saved = upload(&app, &me, &format!("{next}&confirm=true"), &list).await;
+    assert_eq!(saved.body["saved"], true);
+    let me_now = send(&app, "GET", "/auth/me", &[("cookie", &me)], None).await;
+    assert_eq!(me_now.status, StatusCode::OK, "this year is unchanged");
+}
+
+#[sqlx::test(migrator = "MIGRATIONS")]
+async fn only_directory_admins_can_import(pool: PgPool) {
+    set_up(&pool).await;
+    let app = router(&pool, "http://unused.example");
+    let path = format!("/imports/officers?first_year={}&confirm=true", first_year());
+    let before = count(&pool, "appointments").await;
+    // The VP for Finance, an AVP and a regular member.
+    for user in ["vic", "ana", "mia"] {
+        let cookie = session(&pool, user).await;
+        assert_eq!(
+            upload(&app, &cookie, &path, LIST).await.status,
+            StatusCode::FORBIDDEN
+        );
+        let years = send(&app, "GET", "/imports", &[("cookie", &cookie)], None).await;
+        assert_eq!(years.status, StatusCode::FORBIDDEN, "{user}");
+    }
+    assert_eq!(
+        upload(&app, "", &path, LIST).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(count(&pool, "appointments").await, before);
+}
+
+#[sqlx::test(migrator = "MIGRATIONS")]
+async fn technology_vps_can_import(pool: PgPool) {
+    let me = add_officer(&pool, "VP", "TECH").await;
+    let app = router(&pool, "http://unused.example");
+    let years = send(&app, "GET", "/imports", &[("cookie", &me)], None).await;
+    assert_eq!(years.status, StatusCode::OK);
+}
+
+#[sqlx::test(migrator = "MIGRATIONS")]
+async fn an_import_cannot_change_the_importers_position(pool: PgPool) {
+    let me = add_officer(&pool, "EVP", "TECH").await;
+    let app = router(&pool, "http://unused.example");
+    let path = format!("/imports/officers?first_year={}&confirm=true", first_year());
+    let promoted = LIST.replace("EVP,Technology", "President,");
+    let left_out = LIST.replace("Me Go,me@dlsu.edu.ph,EVP,Technology\n", "");
+    for file in [promoted, left_out] {
+        let refused = upload(&app, &me, &path, &file).await;
+        assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+        let message = refused.body["error"].as_str().unwrap_or_default();
+        assert!(message.contains("your own position"), "{message}");
+    }
+    assert_eq!(count(&pool, "people").await, 1, "nothing was saved");
+}
+
+#[sqlx::test(migrator = "MIGRATIONS")]
+async fn a_file_that_cannot_be_used_is_explained(pool: PgPool) {
+    let me = add_officer(&pool, "EVP", "TECH").await;
+    let app = router(&pool, "http://unused.example");
+    let path = format!("/imports/officers?first_year={}&confirm=true", first_year());
+
+    let mistake = upload(&app, &me, &path, &LIST.replace("VP,Finance", "VP,Karaoke")).await;
+    assert_eq!(mistake.body["saved"], false);
+    assert_ne!(mistake.body["problems"], json!([]));
+
+    let wrong_file = upload(&app, &me, &path, "just,some\ntext,here\n").await;
+    assert_eq!(wrong_file.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(wrong_file.body["error"].to_string().contains("headings"));
+
+    let too_big = upload(&app, &me, &path, &"x".repeat(3 * 1024 * 1024)).await;
+    assert_eq!(too_big.status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert!(too_big.body["error"].to_string().contains("too big"));
+
+    let old_year = format!("/imports/officers?first_year={}", first_year() - 1);
+    let refused = upload(&app, &me, &old_year, LIST).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(count(&pool, "people").await, 1, "nothing was saved");
 }
 
 // --- Google sign-in -------------------------------------------------------

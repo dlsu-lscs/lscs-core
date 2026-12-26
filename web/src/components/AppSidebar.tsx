@@ -4,7 +4,7 @@ import { useTheme } from 'next-themes';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { FiHome, FiLogOut, FiMoon, FiMoreVertical, FiSun, FiUsers } from 'react-icons/fi';
+import { FiHome, FiLogOut, FiMoon, FiMoreVertical, FiSun, FiUpload, FiUsers } from 'react-icons/fi';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -25,7 +25,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { canSetDeputies } from '@/lib/access';
+import { canSetDeputies, isDirectoryAdmin } from '@/lib/access';
 import type { Me } from '@/lib/api';
 import { initials } from '@/lib/format';
 
@@ -37,6 +37,7 @@ export function AppSidebar({ me, onSignOut }: { me: Me; onSignOut: () => void })
   const links = [
     { href: '/dashboard', label: 'Dashboard', icon: FiHome },
     ...(canSetDeputies(me) ? [{ href: '/deputies', label: 'Deputies', icon: FiUsers }] : []),
+    ...(isDirectoryAdmin(me) ? [{ href: '/import', label: 'Import', icon: FiUpload }] : []),
   ];
   return (
     <Sidebar collapsible="icon" variant="inset">

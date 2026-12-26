@@ -4,6 +4,7 @@ pub mod app;
 pub mod auth;
 pub mod catalog;
 pub mod deputies;
+pub mod imports;
 pub mod members;
 pub mod officers;
 pub mod sheet;

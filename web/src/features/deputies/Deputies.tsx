@@ -6,6 +6,7 @@ import { Form } from '@/components/Form';
 import { Load } from '@/components/Load';
 import { PageTitle, Section } from '@/components/Section';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { request, type CommitteeDeputies, type Officer } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { deputiesOptions } from '@/lib/queries';
@@ -88,13 +89,7 @@ function AddDeputy({ committee, candidates }: { committee: string; candidates: O
     >
       <div className="grid gap-1.5">
         <Label htmlFor={id}>New deputy</Label>
-        <select
-          id={id}
-          name="person_id"
-          required
-          defaultValue=""
-          className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
+        <Select id={id} name="person_id" required defaultValue="">
           <option value="" disabled>
             Choose someone
           </option>
@@ -103,7 +98,7 @@ function AddDeputy({ committee, candidates }: { committee: string; candidates: O
               {person.full_name} ({person.position_name})
             </option>
           ))}
-        </select>
+        </Select>
       </div>
     </Form>
   );

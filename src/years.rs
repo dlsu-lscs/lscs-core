@@ -1,9 +1,12 @@
 //! Officer years. Every appointment belongs to one and ends with it.
 
 use anyhow::{Result, bail};
-use chrono::{FixedOffset, NaiveDate, Utc};
-use sqlx::{PgConnection, PgPool};
+use chrono::{Days, FixedOffset, NaiveDate, Utc};
+use sqlx::{PgConnection, PgExecutor};
 use uuid::Uuid;
+
+/// Officer years run from September 1 to August 31.
+pub const FIRST_MONTH: u32 = 9;
 
 #[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
 pub struct OfficerYear {
@@ -20,7 +23,7 @@ pub fn today() -> NaiveDate {
 }
 
 pub async fn add(
-    pool: &PgPool,
+    db: impl PgExecutor<'_>,
     name: &str,
     starts_on: NaiveDate,
     ends_on: NaiveDate,
@@ -33,7 +36,7 @@ pub async fn add(
             .bind(name.trim())
             .bind(starts_on)
             .bind(ends_on)
-            .execute(pool)
+            .execute(db)
             .await;
     match added {
         Err(sqlx::Error::Database(e)) if e.constraint() == Some("officer_years_overlap") => {
@@ -47,6 +50,23 @@ pub async fn add(
             Ok(())
         }
     }
+}
+
+/// The officer year that starts in this calendar year. It's added if it isn't there yet.
+pub async fn find_or_add(db: &mut PgConnection, first_year: i32) -> Result<OfficerYear> {
+    let first_day = |year| NaiveDate::from_ymd_opt(year, FIRST_MONTH, 1);
+    let (Some(starts_on), Some(next)) = (first_day(first_year), first_day(first_year + 1)) else {
+        bail!("{first_year} isn't a year.");
+    };
+    let covers = "select id, name, starts_on, ends_on from officer_years
+                  where $1 between starts_on and ends_on";
+    let year = sqlx::query_as(covers).bind(starts_on);
+    if let Some(year) = year.fetch_optional(&mut *db).await? {
+        return Ok(year);
+    }
+    let name = format!("AY {first_year}-{}", first_year + 1);
+    add(&mut *db, &name, starts_on, next - Days::new(1)).await?;
+    Ok(sqlx::query_as(covers).bind(starts_on).fetch_one(db).await?)
 }
 
 /// The named year, or the one that covers today.

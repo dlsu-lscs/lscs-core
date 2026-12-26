@@ -21,6 +21,18 @@ cargo run -- migrate
 
 Everything belongs to an officer year and ends with it, so each new year starts with a new import.
 
+Directory admins do this on the web app's **Import** page. It shows what would change before saving, and adds the officer year if it isn't there yet.
+
+A new database has no admins, so add the first one from the server. Then they can sign in and import everyone else:
+
+```bash
+lscs-core add-year "AY 2026-2027" 2026-09-01 2027-08-31
+printf 'Name,Email,Position,Division\nAna Lee,ana_lee@dlsu.edu.ph,EVP,Technology\n' > /tmp/first.csv
+lscs-core import-officers /tmp/first.csv --confirm
+```
+
+Both lists can also be imported from the command line:
+
 ```bash
 cargo run -- add-year "AY 2026-2027" 2026-09-01 2027-08-31   # once a year, September 1 to August 31
 cargo run -- import-officers officers.csv                    # shows what would change

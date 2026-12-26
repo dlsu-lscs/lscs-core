@@ -243,6 +243,157 @@
           }
         ]
       }
+    },
+    "/imports": {
+      "get": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "The officer years that lists can be imported to",
+        "operationId": "import_years",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/YearChoice"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a directory admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/imports/{list}": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Check a list, or save it",
+        "description": "Officers: the file is the whole list, so anyone missing from it loses their position.\nMembers: this only adds people.",
+        "operationId": "import_list",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/List"
+            }
+          },
+          {
+            "name": "first_year",
+            "in": "query",
+            "description": "The calendar year that the officer year starts in, such as 2026.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "query",
+            "description": "Save the changes. Without it, this only shows what would change.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a directory admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is too big",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The file can't be used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -339,6 +490,71 @@
           }
         }
       },
+      "ImportChange": {
+        "type": "object",
+        "required": [
+          "what",
+          "detail"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string",
+            "description": "Such as \"Starts\" or \"Ends today\"."
+          }
+        }
+      },
+      "ImportResult": {
+        "type": "object",
+        "required": [
+          "saved",
+          "problems",
+          "warnings",
+          "changes",
+          "new_members",
+          "already_members"
+        ],
+        "properties": {
+          "already_members": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Members only.",
+            "minimum": 0
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportChange"
+            },
+            "description": "Officers only."
+          },
+          "new_members": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Members only.",
+            "minimum": 0
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Mistakes to fix in the file. If there are any, nothing is saved."
+          },
+          "saved": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Allowed, but worth checking."
+          }
+        }
+      },
       "Me": {
         "type": "object",
         "description": "The signed-in person and the positions they hold today. Loaded again on every request, so\nlosing a position takes effect right away.",
@@ -406,6 +622,33 @@
           "starts_on": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "YearChoice": {
+        "type": "object",
+        "required": [
+          "first_year",
+          "name",
+          "officers",
+          "members"
+        ],
+        "properties": {
+          "first_year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "members": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "officers": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many people hold a position in it so far."
           }
         }
       }

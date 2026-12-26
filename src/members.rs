@@ -5,7 +5,7 @@ use std::io::Read;
 
 use anyhow::Result;
 use chrono::NaiveDate;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use crate::sheet;
 use crate::years::{self, OfficerYear};
@@ -32,7 +32,34 @@ pub async fn import(
 ) -> Result<Outcome> {
     let mut tx = pool.begin().await?;
     let year = years::find(&mut tx, year, today).await?;
+    let applied = match apply(&mut tx, file, &year).await? {
+        Err(problems) => return Ok(Outcome::Rejected(problems)),
+        Ok(applied) => applied,
+    };
+    if confirm {
+        tx.commit().await?;
+    } else {
+        tx.rollback().await?;
+    }
+    Ok(Outcome::Ready {
+        year,
+        added: applied.added,
+        already_members: applied.already_members,
+        saved: confirm,
+    })
+}
 
+pub struct Applied {
+    pub added: u64,
+    pub already_members: u64,
+}
+
+/// Adds everyone in the file, or lists its mistakes. The caller keeps or undoes the changes.
+pub async fn apply(
+    db: &mut PgConnection,
+    file: impl Read,
+    year: &OfficerYear,
+) -> Result<std::result::Result<Applied, Vec<String>>> {
     let mut members: BTreeMap<String, String> = BTreeMap::new();
     let (_, problems) = sheet::read(file, &["Full name", "Email"], |line| {
         let mut problems = Vec::new();
@@ -51,7 +78,7 @@ pub async fn import(
         Ok(())
     })?;
     if !problems.is_empty() {
-        return Ok(Outcome::Rejected(problems));
+        return Ok(Err(problems));
     }
 
     let (emails, names): (Vec<String>, Vec<String>) = members.into_iter().unzip();
@@ -62,7 +89,7 @@ pub async fn import(
     )
     .bind(&emails)
     .bind(&names)
-    .execute(&mut *tx)
+    .execute(&mut *db)
     .await?;
     let added = sqlx::query(
         "insert into memberships (person_id, officer_year_id)
@@ -71,18 +98,11 @@ pub async fn import(
     )
     .bind(&emails)
     .bind(year.id)
-    .execute(&mut *tx)
+    .execute(db)
     .await?
     .rows_affected();
-    if confirm {
-        tx.commit().await?;
-    } else {
-        tx.rollback().await?;
-    }
-    Ok(Outcome::Ready {
-        year,
+    Ok(Ok(Applied {
         added,
         already_members: emails.len() as u64 - added,
-        saved: confirm,
-    })
+    }))
 }
