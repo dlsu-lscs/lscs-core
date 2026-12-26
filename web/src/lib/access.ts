@@ -12,3 +12,6 @@ export const isDirectoryAdmin = (me: Me) =>
       ['PRES', 'EVP'].includes(position) ||
       (['VP', 'DVP'].includes(position) && division === 'TECH'),
   );
+
+/** The President, EVPs and VPs, and the directory admins. */
+export const canSeePeople = (me: Me) => canSetDeputies(me) || isDirectoryAdmin(me);

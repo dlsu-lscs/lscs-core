@@ -59,6 +59,36 @@ export interface ImportResult {
   already_members: number;
 }
 
+interface DirectoryYear {
+  id: string;
+  name: string;
+}
+
+export interface DirectoryMember {
+  person_id: string;
+  full_name: string;
+  email: string;
+}
+
+/** One position. Someone with two is listed twice. */
+export interface DirectoryOfficer extends DirectoryMember {
+  appointment_id: string;
+  position_name: string;
+  division_name: string | null;
+  committee_name: string | null;
+  area_name: string | null;
+  starts_on: string;
+}
+
+export interface Directory {
+  year: DirectoryYear;
+  /** Newest first. */
+  years: DirectoryYear[];
+  officers: DirectoryOfficer[];
+  members: DirectoryMember[];
+  vacancies: string[];
+}
+
 interface Problem {
   error: string;
 }

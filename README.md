@@ -79,6 +79,10 @@ cd web && pnpm install && pnpm dev
 
 Open http://localhost:3000. Only this year's officers and members can sign in, so import the lists first.
 
+## See who's in LSCS
+
+The **People** page lists each year's officers and members, and the positions nobody holds. It's only for looking, and only for the President, EVPs and VPs, and the Technology deputies. Next year's officers stay hidden until their year starts.
+
 ## Deputy VPs
 
 The President, EVPs and VPs choose deputies on the **Deputies** page, not in the officer list.

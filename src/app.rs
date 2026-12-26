@@ -19,7 +19,7 @@ use utoipa::{Modify, OpenApi, ToSchema};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::{apps, auth, deputies, history, imports, logs, people, tools};
+use crate::{apps, auth, deputies, directory, history, imports, logs, people, tools};
 
 pub const GOOGLE: &str = "https://accounts.google.com";
 
@@ -78,6 +78,7 @@ fn routes() -> OpenApiRouter<App> {
         .routes(routes!(apps::give_role))
         .routes(routes!(apps::take_role))
         .routes(routes!(apps::access))
+        .routes(routes!(directory::show))
         .routes(routes!(people::find))
         .routes(routes!(people::details))
         .routes(routes!(people::add_position))

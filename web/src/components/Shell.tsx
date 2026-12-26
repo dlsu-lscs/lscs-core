@@ -12,6 +12,7 @@ import { meOptions } from '@/lib/queries';
 
 const SECTIONS = [
   ['/dashboard', 'Dashboard'],
+  ['/people', 'People'],
   ['/deputies', 'Deputies'],
   ['/import', 'Import'],
 ] as const;

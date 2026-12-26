@@ -1294,6 +1294,72 @@
         ]
       }
     },
+    "/directory": {
+      "get": {
+        "tags": [
+          "People"
+        ],
+        "summary": "The officers and members of an officer year",
+        "operationId": "get_directory",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "description": "The ID of an officer year. The latest one if left out",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Directory"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the President, an EVP, a VP or a directory admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No officer year like that has started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/history": {
       "get": {
         "tags": [
@@ -2289,6 +2355,137 @@
             "items": {
               "$ref": "#/components/schemas/ToolCommittee"
             }
+          }
+        }
+      },
+      "Directory": {
+        "type": "object",
+        "required": [
+          "year",
+          "years",
+          "officers",
+          "members",
+          "vacancies"
+        ],
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectoryMember"
+            },
+            "description": "Everyone on the year's member list. Officers aren't added to it."
+          },
+          "officers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectoryOfficer"
+            },
+            "description": "One for each position. For a year that's over, the ones held on its last day."
+          },
+          "vacancies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Positions that need one person but have nobody, such as \"Vice President, Finance\"."
+          },
+          "year": {
+            "$ref": "#/components/schemas/DirectoryYear"
+          },
+          "years": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectoryYear"
+            },
+            "description": "Every officer year that has started, newest first."
+          }
+        }
+      },
+      "DirectoryMember": {
+        "type": "object",
+        "required": [
+          "person_id",
+          "full_name",
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "person_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "DirectoryOfficer": {
+        "type": "object",
+        "required": [
+          "appointment_id",
+          "person_id",
+          "full_name",
+          "email",
+          "position_name",
+          "starts_on"
+        ],
+        "properties": {
+          "appointment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "area_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "committee_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "division_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "person_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position_name": {
+            "type": "string"
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "DirectoryYear": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },

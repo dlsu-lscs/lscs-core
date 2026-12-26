@@ -5,6 +5,7 @@ pub mod apps;
 pub mod auth;
 pub mod catalog;
 pub mod deputies;
+pub mod directory;
 pub mod history;
 pub mod imports;
 pub mod logs;
