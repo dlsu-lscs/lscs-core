@@ -61,6 +61,7 @@ Core never answers questions like "can Ana edit deliverable 12?". It would need 
 - Only directory admins can change positions and roles, and nobody can change their own. Deputy VPs are the exception: see below.
 - A rule can cover the admin who makes it, because it's about a position and not a person. It's recorded like every other change.
 - Every change records who made it and when.
+- Directory admins can correct anyone's email but their own. The person's `id` stays the same, and they're signed out everywhere.
 - An app only sees its own roles.
 
 ### Directory admins
@@ -97,7 +98,7 @@ The access comes with the position, so when a DVP is replaced, the old one loses
 | `app_roles` | The roles each tool has |
 | `role_rules` | A role that comes with a position, anywhere or in one division or committee |
 | `role_grants` | A role given to one person, with a reason and dates |
-| `audit_log` | Who changed what, and when. Deputy VPs, single officers, imports made in the app, and everything about apps and roles |
+| `audit_log` | Who changed what, and when. Deputy VPs, single officers, corrected emails, imports made in the app, and everything about apps and roles |
 | `request_log` | What tools asked for, and what was refused or failed. Kept for 30 days, without names, emails or keys |
 | `sessions` | Signed-in browsers, stored as hashes. They last 7 days |
 

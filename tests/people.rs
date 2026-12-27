@@ -213,6 +213,11 @@ async fn wrong_changes_are_refused(pool: PgPool) {
             "needs a committee",
         ),
         (
+            json!({ "email": "new@gmail.com", "full_name": "New One", "position": "JO" }),
+            wrong,
+            "has to end in @dlsu.edu.ph",
+        ),
+        (
             json!({ "email": "ana@dlsu.edu.ph", "position": "VP", "committee": "RND" }),
             wrong,
             "There's no committee",
@@ -304,4 +309,106 @@ async fn the_history_says_who_did_what(pool: PgPool) {
         StatusCode::OK,
         "a Technology VP is a directory admin"
     );
+}
+
+#[sqlx::test(migrator = "MIGRATIONS")]
+async fn an_email_is_corrected(pool: PgPool) {
+    let world = World::new(pool).await;
+    let (path, key) = world.tool("Docs").await;
+    let rule = json!({ "role": "head", "position": "VP" });
+    world.done("POST", &format!("{path}/rules"), rule).await;
+    let before = world.find(&key, "tom").await.body;
+    let tom = session(&world.pool, "tom").await;
+    let vic = session(&world.pool, "vic").await;
+
+    let address = format!("/people/{}/email", id(&world.pool, "tom").await);
+    let new = json!({ "email": " Thomas@dlsu.edu.ph " });
+    world.done("PUT", &address, new).await;
+
+    let mut expected = before.clone();
+    expected["email"] = json!("thomas@dlsu.edu.ph");
+    assert_eq!(
+        world.find(&key, "thomas").await.body,
+        expected,
+        "only the email changes, not the id, positions or roles"
+    );
+    assert_eq!(world.find(&key, "tom").await.status, StatusCode::NOT_FOUND);
+    let me = async |cookie: &str| {
+        let headers = [("cookie", cookie)];
+        send(&world.app, "GET", "/auth/me", &headers, None)
+            .await
+            .status
+    };
+    assert_eq!(me(&tom).await, StatusCode::UNAUTHORIZED, "signed out");
+    assert_eq!(me(&vic).await, StatusCode::OK, "nobody else is");
+    let history = world.as_admin("GET", "/history", json!({})).await.body;
+    assert_eq!(
+        (
+            &history[0]["action"],
+            &history[0]["person_name"],
+            &history[0]["detail"]
+        ),
+        (
+            &json!("email_corrected"),
+            &json!("Tom Chua"),
+            &json!("tom@dlsu.edu.ph to thomas@dlsu.edu.ph")
+        )
+    );
+
+    // A corrected list finds the same person.
+    let people = world.count("people").await;
+    let list = common::OFFICERS.replace("tom@", "thomas@");
+    lscs_core::officers::import(&world.pool, list.as_bytes(), None, years::today(), true)
+        .await
+        .expect("the import runs");
+    assert_eq!(world.count("people").await, people);
+    assert_eq!(world.find(&key, "thomas").await.body["id"], before["id"]);
+}
+
+#[sqlx::test(migrator = "MIGRATIONS")]
+async fn wrong_email_corrections_are_refused(pool: PgPool) {
+    let world = World::new(pool).await;
+    let history = world.count("audit_log").await;
+    let address = async |user: &str| format!("/people/{}/email", id(&world.pool, user).await);
+    let (tom, own) = (address("tom").await, address("eli").await);
+    let nobody = format!("/people/{}/email", uuid::Uuid::nil());
+    for (path, email, status, reason) in [
+        (&own, "eli2@dlsu.edu.ph", StatusCode::FORBIDDEN, "your own"),
+        (
+            &tom,
+            "ANA@dlsu.edu.ph",
+            StatusCode::CONFLICT,
+            "Someone else",
+        ),
+        (
+            &tom,
+            "tom@dlsu.edu.ph",
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "already",
+        ),
+        (
+            &tom,
+            "tom@gmail.com",
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "has to end in",
+        ),
+        (&tom, "", StatusCode::UNPROCESSABLE_ENTITY, "has to end in"),
+        (&nobody, "x@dlsu.edu.ph", StatusCode::NOT_FOUND, "no person"),
+    ] {
+        let message = world
+            .refused("PUT", path, json!({ "email": email }), status)
+            .await;
+        assert!(message.contains(reason), "{email}: {message}");
+    }
+    let new = json!({ "email": "thomas@dlsu.edu.ph" });
+    for user in ["vic", "ana", "mia"] {
+        let cookie = session(&world.pool, user).await;
+        let headers = [("cookie", cookie.as_str()), ("origin", WEB)];
+        let answer = send(&world.app, "PUT", &tom, &headers, Some(new.clone())).await;
+        assert_eq!(answer.status, StatusCode::FORBIDDEN, "{user}");
+    }
+    let signed_out = send(&world.app, "PUT", &tom, &[("origin", WEB)], Some(new)).await;
+    assert_eq!(signed_out.status, StatusCode::UNAUTHORIZED);
+    id(&world.pool, "tom").await;
+    assert_eq!(world.count("audit_log").await, history, "nothing changed");
 }

@@ -3,7 +3,6 @@ import { Confirm } from '@/components/Confirm';
 import { Field, Form } from '@/components/Form';
 import { Load } from '@/components/Load';
 import { Panel } from '@/components/Panel';
-import { Section } from '@/components/Section';
 import { Button } from '@/components/ui/button';
 import { request, type Catalog, type Tool } from '@/lib/api';
 import { formatDate } from '@/lib/format';
@@ -15,14 +14,15 @@ import { GiveRole } from './GiveRole';
 export function Roles({ tool }: { tool: Tool }) {
   const catalog = useQuery(catalogOptions);
   return (
-    <Section title="Roles">
+    <div className="grid gap-3">
       <p className="max-w-prose text-muted-foreground">
-        Core decides who has a role. {tool.name} decides what the role can do.
+        Every answer already has the person’s position, so {tool.name} can decide what they can do
+        by itself. Add roles only if you’d rather choose who gets them here.
       </p>
       <Load query={catalog} what="the roles">
         {(loaded) =>
           tool.roles.length === 0 ? (
-            <p>No roles yet. Add the ones {tool.name} checks for.</p>
+            <p>No roles yet.</p>
           ) : (
             <ul className="grid items-start gap-4 @4xl/main:grid-cols-2">
               {tool.roles.map((role) => (
@@ -57,7 +57,7 @@ export function Roles({ tool }: { tool: Tool }) {
           )}
         </Panel>
       </div>
-    </Section>
+    </div>
   );
 }
 

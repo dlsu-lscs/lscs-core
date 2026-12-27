@@ -1,5 +1,5 @@
+import { useState, type ReactNode } from 'react';
 import { matches, SearchBox } from '@/components/SearchBox';
-import { useState } from 'react';
 import {
   Table,
   TableBody,
@@ -9,8 +9,15 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { DirectoryMember } from '@/lib/api';
+import { Email } from './Email';
 
-export function Members({ members }: { members: DirectoryMember[] }) {
+export function Members({
+  members,
+  correctEmail,
+}: {
+  members: DirectoryMember[];
+  correctEmail: (person: DirectoryMember) => ReactNode;
+}) {
   const [search, setSearch] = useState('');
   if (members.length === 0) return <p>This year’s member list hasn’t been imported yet.</p>;
 
@@ -35,7 +42,9 @@ export function Members({ members }: { members: DirectoryMember[] }) {
             {found.map((member) => (
               <TableRow key={member.person_id}>
                 <TableCell className="font-medium">{member.full_name}</TableCell>
-                <TableCell>{member.email}</TableCell>
+                <TableCell>
+                  <Email email={member.email} correct={correctEmail(member)} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

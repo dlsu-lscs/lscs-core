@@ -29,7 +29,7 @@ pub struct Event {
     at: DateTime<Utc>,
     /// Who did it.
     actor_name: String,
-    /// Such as deputy_added, officers_imported or role_given.
+    /// Such as deputy_added, email_corrected or role_given.
     action: String,
     /// Who it was about.
     person_name: Option<String>,

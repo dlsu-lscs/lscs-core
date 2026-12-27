@@ -22,13 +22,13 @@ export function Tools() {
             <div className="grid gap-1">
               <PageTitle>Connected tools</PageTitle>
               <p className="max-w-prose text-muted-foreground">
-                The LSCS apps that ask Core who someone is, and what role they have there.
+                The LSCS apps that can ask Core who someone is. Each one has its own key.
               </p>
             </div>
             <Panel
               button={<Button>Add a tool</Button>}
               title="Add a tool"
-              description="Next, you’ll make its key and choose who gets which role."
+              description="Next, you’ll make its key."
             >
               {() => <ToolForm onDone={(id) => router.push(`/tools/${id}`)} />}
             </Panel>
@@ -49,11 +49,11 @@ export function Tools() {
                     {tool.name}
                   </Link>
                   <p className="text-sm text-muted-foreground">{keyStatus(tool)}</p>
-                  <p className="text-sm">
-                    {tool.roles.length > 0
-                      ? `Roles: ${tool.roles.map(({ code }) => code).join(', ')}`
-                      : 'No roles yet'}
-                  </p>
+                  {tool.roles.length > 0 && (
+                    <p className="text-sm">
+                      Roles: {tool.roles.map(({ code }) => code).join(', ')}
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>

@@ -1948,6 +1948,95 @@
         ]
       }
     },
+    "/people/{person}/email": {
+      "put": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Correct someone's email",
+        "description": "They keep their `id`, positions and roles, and sign in with the new email. This signs them out\neverywhere, because the old one could belong to someone else.",
+        "operationId": "correct_email",
+        "parameters": [
+          {
+            "name": "person",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Corrected"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a directory admin, or themselves",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Someone else has that email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not a DLSU email, or it's the same",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/positions": {
       "post": {
         "tags": [
@@ -2696,7 +2785,7 @@
         "properties": {
           "action": {
             "type": "string",
-            "description": "Such as deputy_added, officers_imported or role_given."
+            "description": "Such as deputy_added, email_corrected or role_given."
           },
           "actor_name": {
             "type": "string",
@@ -3066,6 +3155,18 @@
           "person_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "NewEmail": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "ana_lee@dlsu.edu.ph"
           }
         }
       },

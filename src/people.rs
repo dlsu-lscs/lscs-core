@@ -1,6 +1,7 @@
-//! Finding people, and changing one officer's position during the year. Only for directory admins.
+//! Finding people, correcting an email, and changing one officer's position during the year. Only
+//! for directory admins.
 //!
-//! The next officer import still replaces the whole list, so it needs these changes too.
+//! The next import still goes by its file, so the file needs these changes too.
 
 use std::collections::BTreeSet;
 
@@ -19,6 +20,7 @@ use crate::auth::Actor;
 use crate::deputies;
 use crate::officers::{self, NewOfficer, end_appointment};
 use crate::roles::{Before, Effect, Options};
+use crate::sheet::is_dlsu;
 use crate::years::{self, today};
 
 const MOST_FOUND: i64 = 20;
@@ -150,10 +152,7 @@ pub async fn details(
     .fetch_optional(&app.pool)
     .await?;
     let Some((full_name, email, is_current)) = person else {
-        return Err(Problem::new(
-            StatusCode::NOT_FOUND,
-            "There's no person like that.",
-        ));
+        return Err(nobody());
     };
     let positions = sqlx::query_as(
         "select a.id, a.position_code as position, o.name as position_name,
@@ -187,6 +186,89 @@ pub async fn details(
         positions,
         roles,
     }))
+}
+
+// --- Correcting an email --------------------------------------------------
+
+#[derive(Deserialize, ToSchema)]
+pub struct NewEmail {
+    #[schema(example = "ana_lee@dlsu.edu.ph")]
+    email: String,
+}
+
+/// Correct someone's email
+///
+/// They keep their `id`, positions and roles, and sign in with the new email. This signs them out
+/// everywhere, because the old one could belong to someone else.
+#[utoipa::path(
+    put,
+    path = "/people/{person}/email",
+    operation_id = "correct_email",
+    tag = "People",
+    security(("session" = [])),
+    params(("person" = Uuid, Path)),
+    request_body = NewEmail,
+    responses(
+        (status = 204, description = "Corrected"),
+        (status = 401, body = ErrorAnswer),
+        (status = 403, description = "Not a directory admin, or themselves", body = ErrorAnswer),
+        (status = 404, body = ErrorAnswer),
+        (status = 409, description = "Someone else has that email", body = ErrorAnswer),
+        (status = 422, description = "Not a DLSU email, or it's the same", body = ErrorAnswer),
+    ),
+)]
+pub async fn correct_email(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<Uuid>,
+    Json(new): Json<NewEmail>,
+) -> Result<StatusCode, Problem> {
+    actor.require_admin("correct an email")?;
+    if id == actor.id {
+        return Err(Problem::new(
+            StatusCode::FORBIDDEN,
+            "You can't correct your own email. Ask another directory admin.",
+        ));
+    }
+    let email = new.email.trim().to_lowercase();
+    let refused = |message| Problem::new(StatusCode::UNPROCESSABLE_ENTITY, message);
+    if !is_dlsu(&email) {
+        return Err(refused("The email has to end in @dlsu.edu.ph."));
+    }
+    let mut tx = app.pool.begin().await?;
+    let old: Option<String> =
+        sqlx::query_scalar("select email from people where id = $1 for update")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let old = old.ok_or_else(nobody)?;
+    if old == email {
+        return Err(refused("That's already their email."));
+    }
+    sqlx::query("update people set email = $2 where id = $1")
+        .bind(id)
+        .bind(&email)
+        .execute(&mut *tx)
+        .await
+        .map_err(|error| match &error {
+            sqlx::Error::Database(e) if e.is_unique_violation() => Problem::new(
+                StatusCode::CONFLICT,
+                "Someone else in LSCS Core already has that email.",
+            ),
+            _ => error.into(),
+        })?;
+    sqlx::query("delete from sessions where person_id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    let detail = format!("{old} to {email}");
+    record(&mut tx, &actor, "email_corrected", id, &detail).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn nobody() -> Problem {
+    Problem::new(StatusCode::NOT_FOUND, "There's no person like that.")
 }
 
 // --- Changing one officer -------------------------------------------------

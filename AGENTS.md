@@ -24,7 +24,7 @@ src/tools.rs     What connected tools can ask, with their own keys
 src/apps.rs      Managing those tools: keys, roles, and who gets each role
 src/roles.rs     Who gains or loses a role when something changes
 src/directory.rs The officer and member lists, to look at
-src/people.rs    Finding people, and changing one officer during the year
+src/people.rs    Finding people, correcting an email, and changing one officer during the year
 src/history.rs   Showing the change history
 src/logs.rs      The log of requests. Never put a name, email or key in it
 src/deputies.rs  Who can set Deputy VPs, and for whom

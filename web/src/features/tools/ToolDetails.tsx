@@ -3,12 +3,14 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { FiArrowLeft } from 'react-icons/fi';
 import { Confirm } from '@/components/Confirm';
 import { Load } from '@/components/Load';
 import { Panel } from '@/components/Panel';
 import { PageTitle } from '@/components/Section';
 import { Button } from '@/components/ui/button';
+import type { Tool } from '@/lib/api';
 import { toolsOptions } from '@/lib/queries';
 import { AccessList } from './AccessList';
 import { Keys } from './Keys';
@@ -68,12 +70,31 @@ export function ToolDetails({ id }: { id: string }) {
                 </div>
               </div>
               <Keys tool={tool} />
-              <Roles tool={tool} />
-              <AccessList tool={tool} />
+              <OptionalRoles key={tool.id} tool={tool} />
             </>
           );
         }}
       </Load>
     </>
+  );
+}
+
+/** For tools that let Core decide who gets which role. It starts closed if this one doesn't. */
+function OptionalRoles({ tool }: { tool: Tool }) {
+  const [isOpen, setIsOpen] = useState(tool.roles.length > 0);
+  return (
+    <details
+      open={isOpen}
+      onToggle={(event) => setIsOpen(event.currentTarget.open)}
+      className="border-t pt-4"
+    >
+      <summary className="w-fit cursor-pointer">
+        <h2 className="inline text-lg font-semibold">Roles (optional)</h2>
+      </summary>
+      <div className="mt-3 grid gap-6">
+        <Roles tool={tool} />
+        {tool.roles.length > 0 && <AccessList tool={tool} />}
+      </div>
+    </details>
   );
 }

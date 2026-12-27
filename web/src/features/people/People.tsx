@@ -8,9 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Tabs } from '@/components/Tabs';
 import { Select } from '@/components/ui/select';
 import { isDirectoryAdmin } from '@/lib/access';
-import type { Directory } from '@/lib/api';
+import type { Directory, DirectoryMember } from '@/lib/api';
 import { directoryOptions, meOptions } from '@/lib/queries';
 import { ChangePosition } from './ChangePosition';
+import { CorrectEmail } from './CorrectEmail';
 import { EndPosition } from './EndPosition';
 import { Members } from './Members';
 import { Officers } from './Officers';
@@ -48,6 +49,9 @@ function Lists({ directory, place }: { directory: Directory; place: string }) {
   const me = useQuery(meOptions).data;
   // Earlier years can't be changed.
   const canChange = me !== undefined && isDirectoryAdmin(me) && year.id === years[0].id;
+  // Nobody corrects their own, because it's how they sign in.
+  const correctEmail = (person: DirectoryMember) =>
+    canChange && person.person_id !== me.id && <CorrectEmail person={person} />;
   const [list, setList] = useState<'officers' | 'members'>('officers');
   const officerCount = new Set(officers.map((officer) => officer.person_id)).size;
   return (
@@ -74,6 +78,7 @@ function Lists({ directory, place }: { directory: Directory; place: string }) {
           officers={officers}
           vacancies={vacancies}
           place={place}
+          correctEmail={correctEmail}
           actions={
             canChange
               ? (officer) =>
@@ -94,7 +99,7 @@ function Lists({ directory, place }: { directory: Directory; place: string }) {
           }
         />
       ) : (
-        <Members members={members} />
+        <Members members={members} correctEmail={correctEmail} />
       )}
     </>
   );

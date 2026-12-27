@@ -9,6 +9,7 @@ export function describeChange(change: Change): string {
     officers_imported: `imported the officers of ${change.officer_year}`,
     members_imported: `imported the members of ${change.officer_year}`,
     officer_added: `gave ${person} a position`,
+    email_corrected: `corrected ${person}’s email`,
     officer_removed: `ended ${person}’s position`,
     role_given: `gave ${person} a role in ${tool}`,
     role_taken: `took back ${person}’s role in ${tool}`,

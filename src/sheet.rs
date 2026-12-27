@@ -45,14 +45,18 @@ impl Line<'_> {
             problems.push("the name is missing.".to_owned());
         }
         let email = self.cell("Email").to_lowercase();
-        let is_dlsu = email
-            .strip_suffix("@dlsu.edu.ph")
-            .is_some_and(|user| !user.is_empty() && !user.contains([' ', '@', '<', ',']));
-        if !is_dlsu {
+        if !is_dlsu(&email) {
             problems.push("the email has to end in @dlsu.edu.ph.".to_owned());
         }
         (words.join(" "), email)
     }
+}
+
+/// Whether a lowercase email is a DLSU one. Nobody can sign in with any other.
+pub fn is_dlsu(email: &str) -> bool {
+    email
+        .strip_suffix("@dlsu.edu.ph")
+        .is_some_and(|user| !user.is_empty() && !user.contains([' ', '@', '<', ',']))
 }
 
 /// Reads every row and collects every mistake, so the file can be fixed in one go.

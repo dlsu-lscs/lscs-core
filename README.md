@@ -85,6 +85,8 @@ The **Dashboard** shows who leads each division and committee this year, and whi
 
 The **People** page lists each year's officers and members, and the positions nobody holds. It's for the President, EVPs and VPs, and the Technology deputies. Directory admins can also give someone a position, replace who has it, or end it. They see who gains or loses access before saving. Next year's officers stay hidden until their year starts.
 
+They can also correct someone's email, with the pencil beside it. The person keeps their positions and access, but has to sign in again with the new email. **Correct it in your list too,** or the next import will add the old email as a new person.
+
 ## Deputy VPs
 
 The President, EVPs and VPs choose deputies on the **Deputies** page, not in the officer list.
@@ -95,24 +97,21 @@ The President, EVPs and VPs choose deputies on the **Deputies** page, not in the
 
 ## Ask from another tool
 
-On the **Connected tools** page, a directory admin:
-
-1. Adds the tool and makes its key. The key is shown only once.
-2. Adds the roles the tool checks for, such as `admin` or `head`.
-3. Chooses who gets each role: a position, which covers whoever holds it each year, or one person as an exception.
-
-The page also lists everyone who has a role in the tool, and why. Send the key only from the tool's server, never from a browser:
+On the **Connected tools** page, a directory admin adds the tool and makes its key, which is shown only once. That's all a tool needs. Send the key only from the tool's server, never from a browser:
 
 ```bash
 curl https://<API address>/member -H "Authorization: Bearer $CORE_API_KEY" \
   -H 'Content-Type: application/json' -d '{"email": "ana_lee@dlsu.edu.ph"}'
 ```
 
-The answer has the person's positions, and `roles`: the ones they have in that tool. The tool decides what each role can do.
+The answer has the person's positions. There are two ways to use it:
+
+- **The tool decides.** It works out what someone can do from their position, such as `position_id` and `division_id`.
+- **Core decides who gets a role.** Under **Roles (optional)** on the tool's page, add roles such as `admin`, and choose which positions or people get each one. They come back as `roles`, and the page lists who has them and why. The tool still decides what each role can do.
 
 **In the tool:**
 
-- Use `roles` to decide what someone can do, not their committee or position. Then a new officer year needs no code change.
+- Don't keep a list of names or emails. Use the position or `roles`, so a new officer year needs no change.
 - Ask at sign-in, and again every few minutes while they're signed in.
 - If the answer is a 404 with `"state": "absent"`, they aren't in LSCS, so end their access. If Core doesn't answer, keep the last answer for a while.
 - To store people, save Core's `id`. It stays the same if their name or position changes. Each deployment of Core has its own IDs.

@@ -12,9 +12,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { DirectoryOfficer } from '@/lib/api';
+import type { DirectoryMember, DirectoryOfficer } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { catalogOptions } from '@/lib/queries';
+import { Email } from './Email';
 import { placeOf } from './place';
 
 const NO_PLACES = { divisions: [], committees: [] };
@@ -24,6 +25,7 @@ export function Officers({
   vacancies,
   place: firstPlace,
   actions,
+  correctEmail,
 }: {
   officers: DirectoryOfficer[];
   vacancies: string[];
@@ -31,6 +33,7 @@ export function Officers({
   place: string;
   /** The buttons in each row, for people who can change positions. */
   actions?: (officer: DirectoryOfficer) => ReactNode;
+  correctEmail: (person: DirectoryMember) => ReactNode;
 }) {
   const [search, setSearch] = useState('');
   const [position, setPosition] = useState('');
@@ -114,7 +117,7 @@ export function Officers({
                   <span className="block @2xl/main:hidden">
                     {officer.position_name}, {placeOf(officer)}
                   </span>
-                  <span className="block text-muted-foreground">{officer.email}</span>
+                  <Email email={officer.email} correct={correctEmail(officer)} />
                 </TableCell>
                 <TableCell className={WIDE}>{officer.position_name}</TableCell>
                 <TableCell className={WIDE}>
