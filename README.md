@@ -95,26 +95,21 @@ The President, EVPs and VPs choose deputies on the **Deputies** page, not in the
 - A committee can have two at most, chosen from its AVPs and trainees. They keep their own position too.
 - Importing the officer list again keeps them, unless they're no longer an AVP or trainee of that committee.
 
-## Ask from another tool
+## Connect another tool
 
-On the **Connected tools** page, a directory admin adds the tool and makes its key, which is shown only once. That's all a tool needs. Send the key only from the tool's server, never from a browser:
+On the **Connected tools** page, a directory admin adds the tool and follows the steps on its page: make a key, add it to the tool's settings, and copy the code that asks Core. The page says "Connected" once the tool's first request comes in. **Copy these steps** gives them to someone else, without the key.
+
+To try a key from the terminal:
 
 ```bash
 curl https://<API address>/member -H "Authorization: Bearer $CORE_API_KEY" \
   -H 'Content-Type: application/json' -d '{"email": "ana_lee@dlsu.edu.ph"}'
 ```
 
-The answer has the person's positions. There are two ways to use it:
+There are two ways to use the answer:
 
 - **The tool decides.** It works out what someone can do from their position, such as `position_id` and `division_id`.
 - **Core decides who gets a role.** Under **Roles (optional)** on the tool's page, add roles such as `admin`, and choose which positions or people get each one. They come back as `roles`, and the page lists who has them and why. The tool still decides what each role can do.
-
-**In the tool:**
-
-- Don't keep a list of names or emails. Use the position or `roles`, so a new officer year needs no change.
-- Ask at sign-in, and again every few minutes while they're signed in.
-- If the answer is a 404 with `"state": "absent"`, they aren't in LSCS, so end their access. If Core doesn't answer, keep the last answer for a while.
-- To store people, save Core's `id`. It stays the same if their name or position changes. Each deployment of Core has its own IDs.
 
 ## See what happened
 

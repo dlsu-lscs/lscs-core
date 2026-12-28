@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import type { Tool } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { toolsOptions } from '@/lib/queries';
+import { hasAsked, lastAsked, workingKeys } from './connection';
 import { ToolForm } from './ToolForm';
 
 export function Tools() {
@@ -28,7 +29,7 @@ export function Tools() {
             <Panel
               button={<Button>Add a tool</Button>}
               title="Add a tool"
-              description="Next, you’ll make its key."
+              description="Next, its page shows you how to connect it."
             >
               {() => <ToolForm onDone={(id) => router.push(`/tools/${id}`)} />}
             </Panel>
@@ -48,7 +49,7 @@ export function Tools() {
                   >
                     {tool.name}
                   </Link>
-                  <p className="text-sm text-muted-foreground">{keyStatus(tool)}</p>
+                  <Status tool={tool} />
                   {tool.roles.length > 0 && (
                     <p className="text-sm">
                       Roles: {tool.roles.map(({ code }) => code).join(', ')}
@@ -64,12 +65,22 @@ export function Tools() {
   );
 }
 
-function keyStatus({ keys }: Tool) {
-  const working = keys.filter((key) => !key.revoked_at);
-  if (working.length === 0) return 'No working key, so it can’t ask Core anything';
-  const lastUsed = working
-    .flatMap((key) => key.last_used_at ?? [])
-    .sort()
-    .at(-1);
-  return lastUsed ? `Last asked on ${formatDate(lastUsed)}` : 'Hasn’t used its key yet';
+function Status({ tool }: { tool: Tool }) {
+  const asked = lastAsked(tool);
+  if (asked) {
+    return <p className="text-sm text-muted-foreground">Last asked on {formatDate(asked)}</p>;
+  }
+  const hasKey = workingKeys(tool).length > 0;
+  if (hasAsked(tool)) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {hasKey ? 'Hasn’t used its new key yet' : 'No working key, so it can’t ask Core anything'}
+      </p>
+    );
+  }
+  return (
+    <p className="text-sm text-gold-text">
+      Finish connecting: {hasKey ? 'it hasn’t asked Core anything yet' : 'it needs a key'}
+    </p>
+  );
 }

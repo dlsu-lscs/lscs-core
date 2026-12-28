@@ -1,8 +1,6 @@
-import { useState } from 'react';
 import { Confirm } from '@/components/Confirm';
 import { Field, Form } from '@/components/Form';
 import { Panel } from '@/components/Panel';
-import { Section } from '@/components/Section';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -12,46 +10,47 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { apiUrl, request, type Tool, type ToolKey } from '@/lib/api';
+import { request, type Tool, type ToolKey } from '@/lib/api';
 import { formatDate, formatDateTime } from '@/lib/format';
-import { NewKey } from './NewKey';
+import type { NewKey } from './AddSettings';
+import { workingKeys } from './connection';
 
-export function Keys({ tool }: { tool: Tool }) {
-  // Kept on the page, not in the panel, so closing the panel can't lose it.
-  const [newKey, setNewKey] = useState<string>();
-  const working = tool.keys.filter((key) => !key.revoked_at);
+/** The tool's keys, and the button that makes one. */
+export function Keys({ tool, onNewKey }: { tool: Tool; onNewKey: (key: NewKey) => void }) {
+  const working = workingKeys(tool);
   const revoked = tool.keys.filter((key) => key.revoked_at);
   return (
-    <Section title="Keys">
-      <p className="max-w-prose text-muted-foreground">
-        A key proves that a request comes from {tool.name}. Its server sends the key to{' '}
-        <code className="break-words">{apiUrl()}</code>.
+    <div className="grid gap-3">
+      <p className="text-muted-foreground">
+        A key proves that a request comes from {tool.name}. Make one for each place it runs, so you
+        can revoke one without stopping the others.
       </p>
-      {newKey && <NewKey value={newKey} onDone={() => setNewKey(undefined)} />}
-      {working.length > 0 ? <KeyTable tool={tool} keys={working} /> : <p>No working keys.</p>}
+      {working.length > 0 && <KeyTable tool={tool} keys={working} />}
       <div>
         <Panel
-          button={<Button variant={working.length > 0 ? 'outline' : 'default'}>Make a key</Button>}
+          button={
+            <Button variant={working.length > 0 ? 'outline' : 'default'}>
+              {working.length > 0 ? 'Make another key' : 'Make a key'}
+            </Button>
+          }
           title={`Make a key for ${tool.name}`}
-          description="Use a different key for each place it runs, so you can revoke one without stopping the others."
+          description="Next, you’ll copy it into the tool’s settings."
         >
           {(close) => (
             <Form
               submit="Make key"
-              onSubmit={({ name }) =>
-                request<{ key: string }>('POST', `/apps/${tool.id}/keys`, { name })
-              }
-              onDone={({ key }) => {
-                setNewKey(key);
+              onSubmit={({ name }) => request<NewKey>('POST', `/apps/${tool.id}/keys`, { name })}
+              onDone={(key) => {
+                onNewKey(key);
                 close();
               }}
             >
               <Field
-                label="Where it’s used"
+                label="Where it will run"
                 name="name"
                 required
                 maxLength={60}
-                hint="Such as production or dev"
+                hint="Such as dev or production"
               />
             </Form>
           )}
@@ -59,7 +58,7 @@ export function Keys({ tool }: { tool: Tool }) {
       </div>
       {revoked.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-sm">Revoked keys: {revoked.length}</summary>
+          <summary className="w-fit cursor-pointer text-sm">Revoked keys: {revoked.length}</summary>
           <ul className="mt-2 grid gap-1 text-sm text-muted-foreground">
             {revoked.map((key) => (
               <li key={key.id}>
@@ -69,7 +68,7 @@ export function Keys({ tool }: { tool: Tool }) {
           </ul>
         </details>
       )}
-    </Section>
+    </div>
   );
 }
 
