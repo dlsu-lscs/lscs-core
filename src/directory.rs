@@ -13,11 +13,6 @@ use crate::auth::Actor;
 use crate::catalog::Catalog;
 use crate::years::today;
 
-fn can_see(actor: &Actor) -> bool {
-    let leads = |position: &str| ["PRES", "EVP", "VP"].contains(&position);
-    actor.is_directory_admin() || actor.positions.iter().any(|held| leads(&held.position))
-}
-
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct Choice {
@@ -90,7 +85,7 @@ pub async fn show(
     actor: Actor,
     Query(choice): Query<Choice>,
 ) -> Result<Json<Directory>, Problem> {
-    if !can_see(&actor) {
+    if !actor.can_see_people() {
         return Err(Problem::new(
             StatusCode::FORBIDDEN,
             "Only the President, EVPs and VPs can see the officer and member lists.",

@@ -18,6 +18,7 @@ use uuid::Uuid;
 use crate::app::{App, ErrorAnswer, Problem};
 use crate::auth::Actor;
 use crate::deputies;
+use crate::history::{self, About};
 use crate::officers::{self, NewOfficer, end_appointment};
 use crate::roles::{Before, Effect, Options};
 use crate::sheet::is_dlsu;
@@ -494,14 +495,10 @@ async fn record(
     person: Uuid,
     detail: &str,
 ) -> Result<()> {
-    sqlx::query(
-        "insert into audit_log (actor_id, action, person_id, detail) values ($1, $2, $3, $4)",
-    )
-    .bind(actor.id)
-    .bind(action)
-    .bind(person)
-    .bind(detail)
-    .execute(db)
-    .await?;
-    Ok(())
+    let about = About {
+        person: Some(person),
+        detail: Some(detail),
+        ..About::default()
+    };
+    Ok(history::record(db, actor, action, about).await?)
 }

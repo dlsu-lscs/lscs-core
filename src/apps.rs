@@ -9,12 +9,13 @@ use axum::http::StatusCode;
 use chrono::{DateTime, Days, NaiveDate, Utc};
 use openidconnect::CsrfToken;
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, Postgres, Transaction};
+use sqlx::{Postgres, Transaction};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::app::{App, ErrorAnswer, Problem};
 use crate::auth::{self, Actor};
+use crate::history::{self, About};
 use crate::roles::{Before, Effect, Options};
 use crate::years::today;
 
@@ -848,18 +849,13 @@ impl<'a> Log<'a> {
         detail: &str,
         person: Option<Uuid>,
     ) -> Result<(), sqlx::Error> {
-        let db: &mut PgConnection = &mut tx;
-        sqlx::query(
-            "insert into audit_log (actor_id, action, app_name, detail, person_id)
-             values ($1, $2, $3, $4, $5)",
-        )
-        .bind(self.actor.id)
-        .bind(action)
-        .bind(&self.app_name)
-        .bind(detail)
-        .bind(person)
-        .execute(db)
-        .await?;
+        let about = About {
+            app: Some(&self.app_name),
+            detail: Some(detail),
+            person,
+            ..About::default()
+        };
+        history::record(&mut tx, self.actor, action, about).await?;
         tx.commit().await
     }
 }

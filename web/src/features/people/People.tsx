@@ -7,7 +7,6 @@ import { PageTitle } from '@/components/Section';
 import { Button } from '@/components/ui/button';
 import { Tabs } from '@/components/Tabs';
 import { Select } from '@/components/ui/select';
-import { isDirectoryAdmin } from '@/lib/access';
 import type { Directory, DirectoryMember } from '@/lib/api';
 import { directoryOptions, meOptions } from '@/lib/queries';
 import { ChangePosition } from './ChangePosition';
@@ -48,7 +47,7 @@ function Lists({ directory, place }: { directory: Directory; place: string }) {
   const { year, years, officers, members, vacancies } = directory;
   const me = useQuery(meOptions).data;
   // Earlier years can't be changed.
-  const canChange = me !== undefined && isDirectoryAdmin(me) && year.id === years[0].id;
+  const canChange = me?.can.manage_directory && year.id === years[0].id;
   // Nobody corrects their own, because it's how they sign in.
   const correctEmail = (person: DirectoryMember) =>
     canChange && person.person_id !== me.id && <CorrectEmail person={person} />;

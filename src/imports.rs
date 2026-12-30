@@ -11,6 +11,7 @@ use utoipa::{IntoParams, ToSchema};
 
 use crate::app::{App, ErrorAnswer, Problem};
 use crate::auth::Actor;
+use crate::history::{self, About};
 use crate::years::{self, today};
 use crate::{members, officers};
 
@@ -193,18 +194,16 @@ async fn run(
         return Ok(result);
     }
     if !result.changes.is_empty() || result.new_members > 0 {
-        sqlx::query(
-            "insert into audit_log (actor_id, action, officer_year_id, detail) values ($1, $2, $3, $4)",
-        )
-        .bind(actor.id)
-        .bind(action)
-        .bind(year.id)
-        .bind(match list {
+        let detail = match list {
             List::Officers => format!("{} changes", result.changes.len()),
             List::Members => format!("{} new members", result.new_members),
-        })
-        .execute(&mut *tx)
-        .await?;
+        };
+        let about = About {
+            officer_year: Some(year.id),
+            detail: Some(&detail),
+            ..About::default()
+        };
+        history::record(&mut tx, actor, action, about).await?;
     }
     tx.commit().await?;
     Ok(result)

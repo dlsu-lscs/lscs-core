@@ -1,9 +1,10 @@
-//! Who changed what, and when. Only for directory admins.
+//! Who changed what, and when. Every change is recorded here, and only directory admins see them.
 
 use axum::Json;
 use axum::extract::{Query, State};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
@@ -11,6 +12,44 @@ use crate::app::{App, ErrorAnswer, Problem};
 use crate::auth::Actor;
 
 const PAGE: i64 = 50;
+
+/// What a change was about. The database checks that each action has what it needs.
+#[derive(Default)]
+pub struct About<'a> {
+    pub person: Option<Uuid>,
+    pub committee: Option<&'a str>,
+    pub officer_year: Option<Uuid>,
+    /// The tool's name, so this outlasts the tool.
+    pub app: Option<&'a str>,
+    pub detail: Option<&'a str>,
+}
+
+/// Records a change. Use the same transaction as the change, so there's never one without the other.
+///
+/// A new action also needs a migration for `audit_log_action_check`, and words in the web app's
+/// `describeChange.ts`.
+pub async fn record(
+    db: &mut PgConnection,
+    actor: &Actor,
+    action: &str,
+    about: About<'_>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "insert into audit_log
+            (actor_id, action, person_id, committee_code, officer_year_id, app_name, detail)
+         values ($1, $2, $3, $4, $5, $6, $7)",
+    )
+    .bind(actor.id)
+    .bind(action)
+    .bind(about.person)
+    .bind(about.committee)
+    .bind(about.officer_year)
+    .bind(about.app)
+    .bind(about.detail)
+    .execute(db)
+    .await?;
+    Ok(())
+}
 
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
