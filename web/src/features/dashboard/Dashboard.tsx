@@ -3,7 +3,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Load } from '@/components/Load';
 import { PageTitle, Section } from '@/components/Section';
-import { canSeePeople } from '@/lib/access';
 import type { Me } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { catalogOptions, directoryOptions, meOptions } from '@/lib/queries';
@@ -15,7 +14,7 @@ export function Dashboard() {
       {(me) => (
         <>
           <YourRecord me={me} />
-          {canSeePeople(me) ? <Leaders me={me} /> : <Structure me={me} />}
+          {me.can.see_people ? <Leaders me={me} /> : <Structure me={me} />}
         </>
       )}
     </Load>

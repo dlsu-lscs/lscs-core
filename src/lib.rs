@@ -1,5 +1,6 @@
 //! LSCS Core: who the members and officers are, and which position each officer holds.
 
+pub mod access;
 pub mod app;
 pub mod apps;
 pub mod auth;

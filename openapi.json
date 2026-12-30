@@ -3115,14 +3115,18 @@
       },
       "Me": {
         "type": "object",
-        "description": "The signed-in person and the positions they hold today. Loaded again on every request, so\nlosing a position takes effect right away.",
+        "description": "The signed-in person, as the web app sees them.",
         "required": [
           "id",
           "email",
           "full_name",
-          "positions"
+          "positions",
+          "can"
         ],
         "properties": {
+          "can": {
+            "$ref": "#/components/schemas/Permissions"
+          },
           "email": {
             "type": "string"
           },
@@ -3339,6 +3343,29 @@
           "starts_on": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "Permissions": {
+        "type": "object",
+        "description": "What the web app shows someone. The API still checks on every request.",
+        "required": [
+          "manage_directory",
+          "see_people",
+          "set_deputies"
+        ],
+        "properties": {
+          "manage_directory": {
+            "type": "boolean",
+            "description": "Import lists, and change officers, connected tools and roles."
+          },
+          "see_people": {
+            "type": "boolean",
+            "description": "See the officer and member lists."
+          },
+          "set_deputies": {
+            "type": "boolean",
+            "description": "Set Deputy VPs for at least one committee."
           }
         }
       },

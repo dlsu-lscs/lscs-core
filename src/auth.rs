@@ -29,6 +29,7 @@ use sqlx::PgPool;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use crate::access::Permissions;
 use crate::app::{App, Config, ErrorAnswer, Problem};
 use crate::logs::Note;
 use crate::years::today;
@@ -39,14 +40,24 @@ const SESSION_DAYS: u64 = 7;
 
 /// The signed-in person and the positions they hold today. Loaded again on every request, so
 /// losing a position takes effect right away.
-#[derive(Debug, Serialize, ToSchema)]
-#[schema(as = Me)]
+#[derive(Debug)]
 pub struct Actor {
     pub id: Uuid,
     pub email: String,
     pub full_name: String,
     /// Highest first. Empty for regular members.
     pub positions: Vec<Held>,
+}
+
+/// The signed-in person, as the web app sees them.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Me {
+    id: Uuid,
+    email: String,
+    full_name: String,
+    /// Highest first. Empty for regular members.
+    positions: Vec<Held>,
+    can: Permissions,
 }
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
@@ -62,30 +73,6 @@ pub struct Held {
 }
 
 impl Actor {
-    /// The President, EVPs, and the Technology VPs and their deputies.
-    pub fn is_directory_admin(&self) -> bool {
-        self.positions
-            .iter()
-            .any(|held| match held.position.as_str() {
-                "PRES" | "EVP" => true,
-                "VP" | "DVP" => held.division.as_deref() == Some("TECH"),
-                _ => false,
-            })
-    }
-
-    /// Refuses anyone else, such as "Only ... can import lists."
-    pub fn require_admin(&self, what: &str) -> Result<(), Problem> {
-        if self.is_directory_admin() {
-            return Ok(());
-        }
-        Err(Problem::new(
-            StatusCode::FORBIDDEN,
-            format!(
-                "Only the President, EVPs, and the Technology VPs and their deputies can {what}."
-            ),
-        ))
-    }
-
     /// Nothing if they aren't a member or officer today.
     pub async fn load(pool: &PgPool, id: Uuid, today: NaiveDate) -> Result<Option<Self>> {
         let person: Option<(String, String)> = sqlx::query_as(
@@ -182,11 +169,18 @@ fn require_web_app(headers: &HeaderMap, config: &Config) -> Result<(), Problem> 
 
 /// The signed-in person
 #[utoipa::path(get, path = "/auth/me", tag = "Sign-in", security(("session" = [])), responses(
-    (status = 200, body = Actor),
+    (status = 200, body = Me),
     (status = 401, body = ErrorAnswer),
 ))]
-pub async fn me(actor: Actor) -> Json<Actor> {
-    Json(actor)
+pub async fn me(actor: Actor) -> Json<Me> {
+    let can = actor.permissions();
+    Json(Me {
+        id: actor.id,
+        email: actor.email,
+        full_name: actor.full_name,
+        positions: actor.positions,
+        can,
+    })
 }
 
 /// Sign out

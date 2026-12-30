@@ -12,24 +12,12 @@ use uuid::Uuid;
 
 use crate::app::{App, ErrorAnswer, Problem};
 use crate::auth::Actor;
+use crate::history::{self, About};
 use crate::officers::end_appointment;
 use crate::years::today;
 
 /// From the constitution: "one or two" for each committee.
 const MOST: usize = 2;
-
-/// The President sets deputies anywhere, an EVP in their division, and a VP in their committee.
-fn can_set(actor: &Actor, committee: &str, division: &str) -> bool {
-    actor
-        .positions
-        .iter()
-        .any(|held| match held.position.as_str() {
-            "PRES" => true,
-            "EVP" => held.division.as_deref() == Some(division),
-            "VP" => held.committee.as_deref() == Some(committee),
-            _ => false,
-        })
-}
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct CommitteeDeputies {
@@ -89,7 +77,7 @@ pub async fn list(
 
     let answer = committees
         .into_iter()
-        .filter(|(code, _, division)| can_set(&actor, code, division))
+        .filter(|(code, _, division)| actor.can_set_deputies(code, division))
         .map(|(committee, committee_name, _)| {
             let (deputies, others): (Vec<_>, Vec<_>) = officers
                 .iter()
@@ -290,7 +278,7 @@ async fn lock(
     .fetch_optional(db)
     .await?;
     match division {
-        Some(division) if can_set(actor, committee, &division) => {
+        Some(division) if actor.can_set_deputies(committee, &division) => {
             if actor.id == person {
                 return Err(Problem::new(
                     StatusCode::FORBIDDEN,
@@ -329,14 +317,10 @@ async fn record(
     person: Uuid,
     committee: &str,
 ) -> Result<()> {
-    sqlx::query(
-        "insert into audit_log (actor_id, action, person_id, committee_code) values ($1, $2, $3, $4)",
-    )
-    .bind(actor.id)
-    .bind(action)
-    .bind(person)
-    .bind(committee)
-    .execute(db)
-    .await?;
-    Ok(())
+    let about = About {
+        person: Some(person),
+        committee: Some(committee),
+        ..About::default()
+    };
+    Ok(history::record(db, actor, action, about).await?)
 }

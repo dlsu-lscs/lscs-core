@@ -38,7 +38,6 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { canSeePeople, canSetDeputies, isDirectoryAdmin } from '@/lib/access';
 import type { Me } from '@/lib/api';
 import { initials } from '@/lib/format';
 
@@ -51,13 +50,13 @@ export function AppSidebar({ me, onSignOut }: { me: Me; onSignOut: () => void })
     {
       links: [
         { href: '/dashboard', label: 'Dashboard', icon: FiHome },
-        ...(canSeePeople(me) ? [{ href: '/people', label: 'People', icon: FiUsers }] : []),
-        ...(canSetDeputies(me)
+        ...(me.can.see_people ? [{ href: '/people', label: 'People', icon: FiUsers }] : []),
+        ...(me.can.set_deputies
           ? [{ href: '/deputies', label: 'Deputies', icon: FiUserCheck }]
           : []),
       ],
     },
-    ...(isDirectoryAdmin(me)
+    ...(me.can.manage_directory
       ? [
           {
             title: 'For directory admins',

@@ -26,6 +26,12 @@ export interface Me {
   full_name: string;
   /** Highest first. Empty for regular members. */
   positions: Held[];
+  /** Only decides what to show. The API checks again on every request. */
+  can: {
+    manage_directory: boolean;
+    see_people: boolean;
+    set_deputies: boolean;
+  };
 }
 
 export interface Officer {
